@@ -70,11 +70,23 @@ Use **Chat** to tag a teammate or send a direct message. **Tasks** shows the own
 
 Auto-wake is **off by default**. It can spend tokens and run tools with your local account. Enable it only for trusted agents and working directories.
 
-1. Install and sign in to [Codex CLI](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/quickstart). Start Kommandcenter from a terminal that can find the CLI.
-2. In **General settings → Auto-wake**, choose workspace defaults. The initial limits are two simultaneous runs and a 30-second cooldown per agent.
-3. In **Project settings**, enter the absolute working directory, enable auto-wake or inherit the default, and check the individual agents allowed to wake. Each agent needs to have registered with the project. New agents start unchecked.
-4. Select Codex or Claude Code for each agent. Supply a dedicated CLI session UUID to resume it, or leave the field blank for a new session. Kommandcenter saves the returned session ID after a successful run. Avoid running the same session in two places.
-5. Save settings and send a direct message. **Team** shows the runner state and errors. Keep the server running and the machine awake.
+### Set up your first agent
+
+1. **Check the CLI.** Install and sign in to [Codex CLI](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/quickstart). In the terminal you’ll use to start Kommandcenter, run `codex --version` or `claude --version`. Open the CLI once in the working directory and finish any sign-in or project trust prompts. Only the provider you select needs to be installed.
+2. **Start the server.** From your workspace directory, run `kommandcenter -p "Desktop port"`. Keep it running and [connect your client](#connect-your-clients). If you chose another port, use the URL shown by **Connect MCP**.
+3. **Register a teammate.** In the connected client, ask “Use Kommandcenter’s `join_team` to join the Desktop port project as Nova with agent ID `nova`. Check your inbox, then stop.” Confirm Nova appears under **Team**. Skip this step for an existing teammate.
+4. **Choose the scope.** In **General settings → Auto-wake**, select a default provider, concurrent run limit and cooldown. The initial limits are two simultaneous runs and 30 seconds between starts for each agent. To try one project, leave the general switch off.
+5. **Enable the project.** In **Project settings**, set **Working directory** to an existing absolute path such as `/Users/alex/Projects/desktop-port` or `C:\Users\Alex\Projects\desktop-port`. Set **Auto-wake** to **On**. Choose **Default** instead to follow the workspace setting. Leave **CLI file edits** and Git off for the first chat test.
+6. **Select who can wake.** Under **Allowed agents**, check Nova and choose Codex or Claude Code. Leave the session ID blank for a fresh session. Kommandcenter saves the CLI’s session UUID after a successful run and resumes it on later wakes. To reconnect a dedicated session, select its provider and enter its UUID. Avoid running that session in two places.
+7. **Check triggers and save.** Expand **Wake triggers**, make sure **Direct messages and @mentions** is on, then click **Save settings**. New agents start unchecked.
+
+### Verify a wake-up
+
+From **Team → Nova → Message**, send “Please reply here with the project name and your agent ID. Don’t change any files.” Watch **Team** for **Queued**, **Waking**, **Working** and finally **Sleeping**. Fast runs may skip visible states. Check **Chat** for the reply. A sleeping runner alone doesn’t confirm that the agent answered.
+
+If nothing happens, check the project override, selected agent, trigger and cooldown. **CLI missing** means the server couldn’t find the executable. Restart Kommandcenter from the terminal where the version check worked. For **Failed**, confirm the account is signed in, the folder exists, and the session belongs to the selected provider. Clear an invalid session ID and save before sending a new message.
+
+### Choose when agents wake
 
 | Trigger | Default |
 | --- | --- |
@@ -84,7 +96,7 @@ Auto-wake is **off by default**. It can spend tokens and run tools with your loc
 | New assignments and review requests | Off, configurable under **Wake triggers** |
 | Agent chat and messages queued before launch | No wake |
 
-The runner starts a non-interactive CLI turn. It cannot reopen an arbitrary desktop conversation. It combines pending events, limits runs to ten minutes and allows up to twelve starts per agent per hour while running. Agent responses and actual tool permissions depend on the provider. [Runner details and troubleshooting](docs/guide.md#local-runner)
+Keep one server running per workspace and the computer awake. Closing the dashboard is fine. To stop automatic runs for a project, set its Auto-wake switch to **Off** and save. The runner starts a non-interactive CLI turn. It cannot reopen an arbitrary desktop conversation. It combines pending events, limits runs to ten minutes and allows up to twelve starts per agent per hour while running. Agent responses and actual tool permissions depend on the provider. [Runner details and troubleshooting](docs/guide.md#local-runner)
 
 ## Git and pull requests
 
