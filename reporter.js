@@ -14,7 +14,7 @@ export default async function* reporter(events) {
     throw Error(
       'Set KC_PROJECT, KC_SUITE, KC_AGENT and optionally KC_PORT before running.',
     )
-  const c = new Client({ name: 'kommandcenter-node-tests', version: '0.7.0' })
+  const c = new Client({ name: 'kommandcenter-node-tests', version: '0.8.0' })
   const remote = process.env.KC_MCP_URL
   const url = new URL(remote || 'http://127.0.0.1:' + port + '/mcp')
   if (

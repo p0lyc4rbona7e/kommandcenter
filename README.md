@@ -8,6 +8,16 @@ One local process runs a Streamable HTTP MCP server, a live terminal dashboard, 
 
 [Install](#install) · [Connect clients](#connect-your-clients) · [Fly.io](docs/fly.md) · [Devices](docs/devices.md) · [Handoffs](docs/delegation.md) · [Graph](docs/graph.md) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
 
+## Working in v0.8.0
+
+Press **⌘ K** or **Ctrl K** to find a project, task, file or command. The bell collects notifications across projects.
+
+- [Dashboards and command palette](docs/dashboards.md) covers named layouts, widget sizes and keyboard shortcuts. Layouts stay in the current browser.
+- [Office](docs/office.md) shows a pixel art desk for each team member. Select a desk to see assignments, message someone or steer their work.
+- [Compare](docs/comparisons.md) pins before and after screenshots and keeps feedback attached to specific points.
+- [Budget](docs/budgets.md) tracks reported tokens. API-equivalent costs default to GPT-6.3 Astra and Claude Opus 5.6 rates. Adjust prices and set limits for new automated turns in Rates & limits.
+- [Rules, notifications and replay](docs/studio.md) shows how to respond to events and replay progress. Recording starts after upgrading.
+
 ## Install
 
 Use Node.js 22.13 or newer with npm on macOS, Linux, or Windows. From the downloaded repository, run
@@ -20,7 +30,7 @@ npm install -g .
 Keep the checkout in place when installing from a directory. For a portable install, run `npm pack` in the checkout and share the resulting archive. Recipients only need Node.js, npm, and this command from the archive directory.
 
 ```sh
-npm install -g ./kommandcenter-0.7.0.tgz
+npm install -g ./kommandcenter-0.8.0.tgz
 ```
 
 ## Start a workspace

@@ -1,0 +1,116 @@
+.office-floor {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+  gap: 12px;
+}
+.office button.office-desk {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: normal;
+  background: var(--panel);
+  --signal: var(--dim);
+}
+.office button.office-desk:is(:hover, :focus-visible) {
+  border-color: var(--orange);
+}
+.office .office-desk svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.office-name,
+.office-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 14px 0;
+  overflow-wrap: anywhere;
+}
+.office-name {
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 16px;
+}
+.office-name span {
+  color: var(--dim);
+  font: 13px monospace;
+}
+.office-activity {
+  font: 13px monospace;
+  color: var(--signal);
+  margin: 6px 14px 14px;
+  text-transform: capitalize;
+}
+.office-activity:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+}
+.office button.of-working,
+.office button.of-done {
+  --signal: var(--green);
+}
+.office button.of-review,
+.office button.of-blocked {
+  --signal: var(--orange);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .office .of-cloud {
+    animation: of-drift 14s steps(10) infinite alternate;
+  }
+  .office .of-star,
+  .office .of-working .of-cursor {
+    animation: of-blink 2s steps(2) infinite alternate;
+  }
+  .office .of-steam {
+    animation: of-rise 3s steps(6) infinite;
+  }
+  .office .of-working .of-head,
+  .office .of-review .of-head {
+    animation: of-tap 1.8s steps(2) infinite alternate;
+  }
+  .office .of-working .of-hand {
+    animation: of-tap 0.23s steps(2) infinite alternate;
+  }
+  .office-desk:nth-child(even) svg g {
+    animation-delay: -1.4s;
+  }
+  .office.of-paused .office-desk svg g {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office [data-action='office-motion'] {
+    display: none;
+  }
+}
+@keyframes of-tap {
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes of-rise {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes of-drift {
+  to {
+    transform: translateX(10px);
+  }
+}
+@keyframes of-blink {
+  to {
+    opacity: 0;
+  }
+}

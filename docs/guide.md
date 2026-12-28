@@ -6,6 +6,9 @@
 
 | Tools | Use |
 | --- | --- |
+| `timeline`, `automation_rules` | [Review project events and active rules](studio.md) before repeating follow-ups |
+| `budget_status`, `budget_record` | [Inspect limits and report unrecorded token usage](budgets.md) |
+| `comparison_sources`, `compare_images`, `comparison_image`, `annotate_image`, `resolve_annotation` | [Pin image revisions and review visual changes](comparisons.md) |
 | `start_here`, `join_team`, `inbox`, `mark_seen`, `wait_for_work` | Register and coordinate with the team |
 | `git_status`, `git_branch`, `git_commit` | Inspect the working tree, switch branches and commit named files |
 | `git_open`, `git_diff`, `git_review`, `git_merge` | Propose, review and merge local changes |

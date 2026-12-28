@@ -1,0 +1,83 @@
+.budget-actions,
+.budget-pause {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.budget-pause input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--orange);
+}
+.budget-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.budget-fields > * {
+  min-width: 0;
+}
+.budget-rates {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.budget-rates legend {
+  padding: 0 6px;
+  color: var(--orange);
+}
+.budget-stat b {
+  font:
+    600 26px/1.25 system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.budget-stat progress {
+  margin: 0;
+}
+.budget-stat p {
+  margin-top: auto;
+}
+.budget-warning {
+  border-color: var(--orange);
+  gap: 4px;
+}
+.budget-warning b {
+  color: var(--orange);
+}
+.budget-list {
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
+  max-height: 410px;
+}
+.budget-list table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font:
+    13px Space,
+    monospace;
+}
+.budget-list td,
+.budget-list th {
+  padding: 12px 14px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.budget-list th:first-child,
+.budget-list td:nth-child(2) {
+  text-align: left;
+}
+.budget-list thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--dim);
+  font-weight: 400;
+}

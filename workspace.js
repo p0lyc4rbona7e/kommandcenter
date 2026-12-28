@@ -1,3 +1,6 @@
+import { studioTools, studioStore } from './studio.js'
+import { budgetTools, budgets } from './budgets.js'
+import { comparisonTools, comparisons } from './comparisons.js'
 import { archiveTools, cardArchive } from './card-archive.js'
 import { devices, deviceTools } from './devices.js'
 import { delegation, delegationTools } from './delegation.js'
@@ -30,6 +33,9 @@ const scope = { project: name }
 const id = { ...scope, id: name }
 const category = z.enum(['memory', 'skill', 'file'])
 const tools = {
+  ...studioTools({ scope, name }),
+  ...budgetTools({ scope, name }),
+  ...comparisonTools({ scope, id, name, body }),
   ...archiveTools({ id, name }),
   ...deviceTools({ scope, name }),
   ...delegationTools({ scope, name }),
@@ -176,6 +182,10 @@ export function workspace(root, workers) {
     )`)
   let wake
   const team = collaboration(db)
+  const studio = studioStore(db, team.settings)
+  const budget = budgets(db, (p, summary) => studio.budgetAlert(p, summary))
+  workers?.setBudget?.(budget)
+  const comparisonStore = comparisons(db)
   const archive = cardArchive(db)
   const fleet = devices(db, workers)
   const dispatch = delegation(db)
@@ -254,6 +264,9 @@ export function workspace(root, workers) {
         agent.wake = workers.status(project, agent.id)
     }
     result.version = version(project)
+    budget.enrich(result)
+    comparisonStore.enrich(result)
+    studio.enrich(result)
     archive.enrich(result)
     registry.enrich(result)
     testing.enrich(result)
@@ -266,6 +279,8 @@ export function workspace(root, workers) {
     if (!Object.hasOwn(actions, key)) throw Error('Unknown command')
     const input = actions[key].inputSchema.parse(args)
     if (key === 'projects') return overview()
+    if (key === 'notifications' || key === 'read_notifications')
+      return studio.notifications(key, input)
     if (key === 'start_here' && !input.project)
       return {
         projects: overview(),
@@ -289,7 +304,29 @@ export function workspace(root, workers) {
     )
       throw Error('Unknown project')
     const updated = Date.now()
-    if (kind === 'pulse') return fleet.handle(key, project, data)
+    if (key.startsWith('budget_')) return budget.handle(key, project, data)
+    if (
+      kind === 'comparison' ||
+      key === 'comparison_image' ||
+      key === 'comparison_sources'
+    ) {
+      if (!team.settings(project).effective.library)
+        throw Error('Library disabled in settings')
+      return comparisonStore.handle(key, project, data, get)
+    }
+    if (
+      kind === 'automation' ||
+      key === 'timeline' ||
+      key === 'automation_rules'
+    )
+      return studio.handle(key, project, data)
+    if (kind === 'pulse')
+      return fleet.handle(
+        key,
+        project,
+        data,
+        key === 'device_poll' && budget.paused(project),
+      )
     if (kind === 'delegation') {
       const result = dispatch.handle(key, board(project), data, put)
       if (
@@ -614,6 +651,8 @@ export function workspace(root, workers) {
         if (p) assignments = dispatch.after(key, p, board)
         if (['auto_delegate', 'set_delegation'].includes(key))
           result.assignments = assignments
+        if (p && tools[key][2] !== null)
+          studio.record(key, p, args, result, assignments)
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')

@@ -1,6 +1,6 @@
 {
   "name": "kommandcenter",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "A local or hosted Streamable HTTP MCP workspace for coding teams",
   "bin": {

@@ -131,7 +131,7 @@ export async function handoffMain(args) {
     v.project,
     ...(v.server ? ['--server', v.server] : []),
   ])
-  const client = new Client({ name: 'kommandcenter-handoff', version: '0.7.0' })
+  const client = new Client({ name: 'kommandcenter-handoff', version: '0.8.0' })
   try {
     await client.connect(
       new StreamableHTTPClientTransport(url, {

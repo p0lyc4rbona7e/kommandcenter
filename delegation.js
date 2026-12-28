@@ -89,6 +89,7 @@ const serial = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 // Pick in queue order, updating capacity between tasks inside one transaction.
 function route(board, queue) {
+  if (board.budget?.paused) return []
   const online = new Set(
     (board.presence ?? [])
       .filter(
@@ -96,7 +97,7 @@ function route(board, queue) {
           p.online &&
           p.mode !== 'observe' &&
           !p.job &&
-          !['failed', 'interrupted'].includes(p.state),
+          !['failed', 'interrupted', 'budget paused'].includes(p.state),
       )
       .map((p) => p.agent),
   )

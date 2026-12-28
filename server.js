@@ -26,13 +26,18 @@ function makeServer(store, selected, hosted) {
       : '') +
     (selected ? '\nLaunch project: ' + JSON.stringify(selected) : '')
   const server = new McpServer(
-    { name: 'kommandcenter', version: '0.7.0' },
+    { name: 'kommandcenter', version: '0.8.0' },
     { instructions: guide },
   )
   for (const [key, config] of Object.entries(actions)) {
     if (
       [
         'steer',
+        'budget_configure',
+        'notifications',
+        'read_notifications',
+        'set_rule',
+        'delete_rule',
         'configure',
         'identity',
         'skill_admin_read',

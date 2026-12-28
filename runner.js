@@ -1,3 +1,4 @@
+import { usageMeter } from './budgets.js'
 // Local permissions are deliberately outside the project tree. A cloned
 // workspace or a setting sent over MCP cannot opt a machine into execution.
 import { spawn } from 'node:child_process'
@@ -126,6 +127,7 @@ export function runner(
   let rev = randomUUID(),
     stopped = false
   const jobs = new Map()
+  let budget
   const profile = (p) =>
     config.projects.find(([name]) => name === p)?.[1] ?? {
       cwd: '',
@@ -310,6 +312,7 @@ export function runner(
       session,
       failed = false,
       finished = false
+    const meter = usageMeter(b.provider)
     const timer = setTimeout(() => {
       failed = true
       child.kill('SIGKILL')
@@ -318,6 +321,7 @@ export function runner(
     function parse(line) {
       try {
         const msg = JSON.parse(line)
+        meter.accept(msg)
         if (msg.type === 'turn.failed' || msg.is_error) failed = true
         const id =
           msg.type === 'thread.started' ? msg.thread_id : msg.session_id
@@ -340,8 +344,28 @@ export function runner(
       finished = true
       clearTimeout(timer)
       j.child = null
-      if (stopped || !Array.from(jobs.values()).includes(j)) return
+      if (stopped) return
       parse(output)
+      const counters = meter.result()
+      let recorded = false
+      if (counters && budget) {
+        try {
+          const tasks = [
+            ...new Set(triggers.map((t) => t.task).filter(Boolean)),
+          ]
+          budget.record(j.project, {
+            ...counters,
+            agent: j.id,
+            id: randomUUID(),
+            source: 'local',
+            task: tasks.length === 1 ? tasks[0] : undefined,
+          })
+          recorded = true
+        } catch {
+          console.error('Could not record local token usage.')
+        }
+      }
+      if (!Array.from(jobs.values()).includes(j)) return
       if (code !== 0 || failed || (!session && !b.agent.session))
         return fail(
           'CLI failed or timed out. Check sign-in, MCP permissions, session and working directory.',
@@ -361,7 +385,10 @@ export function runner(
         }
       }
       j.state = j.pending.length ? 'Queued' : 'Sleeping'
-      j.detail = 'Last run finished ' + new Date().toLocaleTimeString()
+      j.detail =
+        'Last run finished ' +
+        new Date().toLocaleTimeString() +
+        (recorded ? '' : ' · Usage unavailable')
       rev = randomUUID()
     }
     child.once('error', () => finish(1))
@@ -379,6 +406,17 @@ export function runner(
       if (j.child || !j.pending.length) continue
       const b = bindingFor(j.project, j.id)
       if (!b) continue
+      if (budget?.paused(j.project)) {
+        if (
+          j.state !== 'Paused' ||
+          j.detail !== 'Project budget limit reached.'
+        ) {
+          j.state = 'Paused'
+          j.detail = 'Project budget limit reached.'
+          rev = randomUUID()
+        }
+        continue
+      }
       j.runs = j.runs.filter((t) => now() - t < 3600000)
       if (j.runs.length >= 12) {
         j.pending = []
@@ -398,6 +436,9 @@ export function runner(
     for (const j of jobs.values()) j.child?.kill()
   }
   return {
+    setBudget(service) {
+      budget = service
+    },
     configure,
     settings,
     profile,

@@ -560,7 +560,7 @@ export function teamView(tab, b, ctx = {}) {
         ? b.posts
             .map(
               (p) =>
-                `<article>${row(author(b, p.from), time(p.updated))}<h3>${escape(p.title)}</h3><p>${escape(p.text)}</p></article>`,
+                `<article>${row(p.rule ? 'Automation' : author(b, p.from), time(p.updated))}<h3>${escape(p.title)}</h3><p>${escape(p.text)}</p></article>`,
             )
             .join('')
         : empty('Share decisions and announcements with the whole project.'))

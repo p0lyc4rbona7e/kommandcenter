@@ -60,7 +60,7 @@ export function devices(db, workers, now = Date.now) {
   const peek = (p, agent) =>
     tasks.all(p, agent).map((r) => ({ ...JSON.parse(r.data), seq: r.seq }))
   const current = (p, agent) => read(p, 'presence', agent)
-  function handle(key, p, d) {
+  function handle(key, p, d, pausedForBudget = false) {
     const { agent, device } = d
     const member = read(p, 'member', agent)
     if (key === 'retry_device') {
@@ -160,7 +160,7 @@ export function devices(db, workers, now = Date.now) {
             .get(p, prior.task, agent),
       }
     }
-    if (d.mode !== 'observe') {
+    if (d.mode !== 'observe' && !pausedForBudget) {
       for (const task of peek(p, agent)) {
         const delivered = read(p, 'delivery', task.id)
         const retry = delivered?.agent === agent && delivered.retry === task.seq
@@ -181,7 +181,13 @@ export function devices(db, workers, now = Date.now) {
     }
     return record({
       ...base,
-      state: same ? prior.state : prior?.job ? 'interrupted' : 'ready',
+      state: pausedForBudget
+        ? 'budget paused'
+        : same && prior.state !== 'budget paused'
+          ? prior.state
+          : prior?.job
+            ? 'interrupted'
+            : 'ready',
       task: prior?.task,
       branch: prior?.branch,
     })

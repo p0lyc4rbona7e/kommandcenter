@@ -1,0 +1,250 @@
+#alerts {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  flex: none;
+}
+#alerts span {
+  position: absolute;
+  right: -7px;
+  top: -8px;
+  padding: 1px 4px;
+  background: var(--orange);
+  color: var(--bg);
+  font:
+    bold 11px/16px Space,
+    monospace;
+  min-width: 18px;
+  border-radius: 11px;
+}
+#notice-list .row {
+  flex-wrap: wrap;
+}
+#notice-list select {
+  flex: 1;
+  min-width: 140px;
+  max-width: 100%;
+}
+#notice-list .notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.notice > button:first-child {
+  display: grid;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-left: 3px solid var(--orange);
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 4px;
+  white-space: normal;
+}
+.notice.important > button:first-child {
+  border-color: #ee7664;
+}
+.notice.seen > button:first-child {
+  border-color: var(--line);
+  opacity: 0.75;
+}
+.notice p {
+  margin: 0;
+}
+.notice button:first-child:hover {
+  background: color-mix(in srgb, var(--orange) 6%, transparent);
+}
+.studio-rule {
+  overflow-wrap: anywhere;
+}
+.studio-rule .team-controls {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.studio-rule .row,
+.replay-player .row,
+.replay-stats {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.studio-rule h3 {
+  margin-top: 14px;
+}
+.replay-player svg {
+  display: block;
+  width: 100%;
+  height: 104px;
+  color: var(--orange);
+  margin-top: 18px;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 24px,
+    var(--line) 25px
+  );
+}
+.replay-player input[type='range'] {
+  appearance: auto;
+  accent-color: var(--orange);
+  padding: 0;
+  margin: 8px 0 14px;
+  cursor: pointer;
+}
+.replay-player select {
+  width: auto;
+  margin: 0;
+}
+.replay-player .team-controls {
+  flex-wrap: wrap;
+  align-items: center;
+}
+#replay-frame {
+  min-height: 156px;
+  overflow-wrap: anywhere;
+}
+#replay-frame strong {
+  font: 48px Jersey;
+  color: var(--orange);
+}
+#replay-frame h3 {
+  font-size: clamp(25px, 4vw, 40px);
+  margin: 0;
+}
+#replay-frame p {
+  margin: 6px 0;
+  max-height: 80px;
+  overflow: auto;
+}
+.replay-stats {
+  display: flex;
+  margin-top: 14px;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.replay-history {
+  display: grid;
+  position: relative;
+  max-height: 380px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 4px;
+}
+.replay-history button {
+  display: grid;
+  grid-template-columns: 180px 180px 1fr;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border-color: transparent;
+}
+.replay-history .current,
+.replay-history button:hover {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--orange) 7%, transparent);
+}
+.replay-history .current {
+  border-left: 3px solid var(--orange);
+}
+@media (min-width: 901px) {
+  main nav:has(.active) {
+    column-gap: 20px;
+    row-gap: 5px;
+    font-size: 13px;
+  }
+  main nav:has(.active) button {
+    white-space: nowrap;
+  }
+  main nav:has(.active) button:not(.primary) {
+    padding-block: 6px;
+  }
+}
+@media (max-width: 740px) {
+  header .wrap {
+    gap: 7px;
+  }
+  #status {
+    display: none;
+  }
+  .brand {
+    margin-right: auto;
+  }
+  #alerts,
+  #palette-trigger,
+  #general {
+    padding: 7px;
+    min-height: 35px;
+    min-width: 34px;
+  }
+  #palette-trigger kbd {
+    display: none;
+  }
+  .replay-history button {
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+  }
+  .replay-history b {
+    grid-column: 1/-1;
+  }
+  .replay-history small {
+    justify-self: end;
+  }
+}
+@media (max-width: 530px) {
+  header #face {
+    display: none;
+  }
+  header .brand,
+  .in-project header .brand {
+    font-size: clamp(17px, 5.6vw, 27px);
+    min-width: 0;
+  }
+  #connect {
+    font-size: 0;
+    width: 35px;
+    height: 35px;
+    padding: 0;
+    flex: none;
+  }
+  #connect:after {
+    content: 'MCP';
+    font-size: 12px;
+  }
+  #alerts span {
+    right: -4px;
+    top: -9px;
+  }
+  #notice-list .notice {
+    gap: 2px;
+  }
+  #notice-list .notice button {
+    padding: 9px;
+  }
+}
+@media (max-width: 355px) {
+  header .wrap {
+    gap: 4px;
+  }
+  #alerts,
+  #palette-trigger,
+  #general,
+  #connect {
+    padding: 4px;
+    min-width: 28px;
+    width: 30px;
+  }
+  .replay-player .team-controls {
+    gap: 5px;
+  }
+  .replay-player button,
+  .replay-player select {
+    padding-inline: 9px;
+  }
+}

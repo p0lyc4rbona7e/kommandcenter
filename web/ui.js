@@ -1,3 +1,9 @@
+import { budgetView, budgetAction } from './budgets.js'
+import { officeView, officeAction } from './office.js'
+import { compareView, compareAction } from './compare.js'
+import { dashboardsView, dashboardsAction } from './dashboards.js'
+import { installPalette } from './palette.js'
+import { notificationCenter, ruleView, ruleAction, replay } from './studio.js'
 import { deviceView, deviceAction } from './devices.js'
 import { delegationView, delegationAction } from './delegation.js'
 import { versionsView, versionAction } from './versions.js'
@@ -45,6 +51,7 @@ const meter = (n, label = 'Progress') =>
 const when = (t) => `<time>${new Date(t).toLocaleString()}</time>`
 const dialog = $('dialog')
 $('#deployment').textContent = hosted ? 'HOSTED' : 'LOCAL'
+let destination
 let project,
   tab,
   board,
@@ -156,6 +163,8 @@ function render(b) {
   b.settings ??= { cards: true, library: true }
   const tabs = [
     'Overview',
+    'Dashboard',
+    'Office',
     'Tasks',
     !legacy && 'Team',
     b.presence && 'Devices',
@@ -165,6 +174,10 @@ function render(b) {
     b.settings.library && !legacy && 'Memories',
     b.settings.library && 'Library',
     b.settings.tests && 'Tests',
+    b.settings.library && b.comparisons && 'Compare',
+    b.budget && 'Budget',
+    b.automations && 'Rules',
+    b.automations && 'Replay',
     b.settings.skills && 'Skills',
     !hosted && b.gitEnabled && 'Git',
     !hosted && !legacy && 'Versions',
@@ -267,6 +280,15 @@ function render(b) {
     '<div class="stack">' +
     {
       Overview: overview,
+      Dashboard: tab === 'Dashboard' ? dashboardsView(b, cardsView) : '',
+      Office: tab === 'Office' ? officeView(b) : '',
+      Budget: tab === 'Budget' ? budgetView(b) : '',
+      Compare:
+        tab === 'Compare'
+          ? compareView(b, { api, modal, refresh, project, board: b })
+          : '',
+      Rules: tab === 'Rules' ? ruleView(b) : '',
+      Replay: '<section id="replay" class="stack"></section>',
       Devices: tab === 'Devices' ? deviceView(b) : '',
       Tasks:
         (tab === 'Tasks' ? delegationView(b) : '') +
@@ -294,6 +316,7 @@ function render(b) {
         : {}),
     }[tab] +
     '</div>'
+  if (tab === 'Replay') replay(b, api)
   if (tab === 'Graph') graphView(b, api, graphCursor)
   if (tab === 'Memories') memories({ board: b, project, api })
 }
@@ -340,6 +363,8 @@ function route() {
   $('nav').innerHTML = ''
   $('#view').innerHTML = ''
   if (!previous || !project) tab = 'Overview'
+  if (destination?.p === project) tab = destination.target
+  destination = null
   sidebar(project)
   window.scrollTo(0, 0)
   last = null
@@ -438,6 +463,12 @@ document.addEventListener('click', async (e) => {
     }
     return
   }
+  if (action.startsWith('rule-')) return ruleAction(action, ctx)
+  if (action.startsWith('dash-'))
+    return dashboardsAction(action, { ...ctx, redraw: () => render(board) })
+  if (action.startsWith('budget-')) return budgetAction(action, ctx)
+  if (action.startsWith('office-')) return officeAction(action, ctx)
+  if (action.startsWith('compare-')) return compareAction(action, ctx)
   if (action.startsWith('device-')) return deviceAction(action, ctx)
   if (action.startsWith('delegate-')) return delegationAction(action, ctx)
   if (action.startsWith('version-')) return versionAction(action, ctx)
@@ -472,6 +503,12 @@ document.addEventListener('click', async (e) => {
   if (
     [
       'Overview',
+      'Dashboard',
+      'Office',
+      'Compare',
+      'Budget',
+      'Rules',
+      'Replay',
       'Tasks',
       'Team',
       'Devices',
@@ -609,6 +646,22 @@ document.addEventListener('click', async (e) => {
   }
 })
 $('#general').dataset.action = 'general'
+installPalette({ api, getBoard: () => board })
+notificationCenter({
+  api,
+  modal,
+  open: (p, target) => {
+    dialog.close()
+    if (project === p && board) {
+      tab = target
+      render(board)
+      window.scrollTo(0, 0)
+    } else {
+      destination = { p, target }
+      location.hash = encodeURIComponent(p)
+    }
+  },
+})
 window.onhashchange = route
 route()
 document.addEventListener('visibilitychange', () => {
