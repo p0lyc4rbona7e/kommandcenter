@@ -185,3 +185,119 @@ test('old untriaged requests survive more than 100 newer chat events', (t) => {
   assert.equal(run('board').tasks[0].detail, 'Important old request')
   assert.equal(run('board').requests.length, 1)
 })
+
+test('work_update keeps a single linked post and card, including zero and verified completion', (t) => {
+  const { run } = fixture(t)
+  const brief = run('join_team', lead)
+  assert.match(brief.nextActions.join(' '), /No overall percentage/)
+  assert.match(brief.nextActions.join(' '), /Board empty/)
+  const first = {
+    agent: 'lead',
+    task: 'T',
+    title: 'Build',
+    criteria: 'Pass tests',
+    status: 'active',
+    progress: 0,
+    detail: 'Starting',
+    overall: 0,
+    overview: 'Kickoff',
+  }
+  const r = run('work_update', first)
+  const now = run('start_here', { agent: 'lead' })
+  assert.equal(now.progress.progress, 0)
+  assert.equal(now.progress.detail, 'Kickoff')
+  assert.doesNotMatch(
+    now.nextActions.join(' '),
+    /Board empty|No overall percentage/,
+  )
+  const end = run('work_update', {
+    agent: 'lead',
+    task: 'T',
+    status: 'done',
+    progress: 100,
+    overall: 100,
+    detail: 'Verified',
+  })
+  assert.equal(r.post, end.post)
+  const b = run('board')
+  assert.equal(b.tasks[0].detail, 'Pass tests')
+  assert.equal(b.tasks[0].status, 'done')
+  assert.equal(b.agents[0].progress, 100)
+  assert.equal(b.cards.length, 1)
+  assert.deepEqual(b.cards[0].tasks, ['T'])
+  assert.deepEqual(b.cards[0].agents, ['lead'])
+  assert.equal(b.posts.length, 1)
+  assert.match(b.posts[0].text, /100%.*Verified/)
+})
+
+test('checkpoints require ownership, preserve review policy and roll back on premature closure', (t) => {
+  const { run } = fixture(t)
+  const update = {
+    agent: 'dev',
+    task: 'T',
+    status: 'active',
+    progress: 35,
+    detail: 'Building',
+  }
+  assert.throws(() => run('work_update', update), /join_team/)
+  run('join_team', lead)
+  run('join_team', member)
+  run('task', { id: 'T', title: 'Feature', owner: 'dev', status: 'todo' })
+  assert.throws(() => run('work_update', { ...update, overall: 70 }), /manager/)
+  assert.throws(
+    () => run('work_update', { ...update, agent: 'lead', overall: 50 }),
+    /available/,
+  )
+  run('configure', {
+    values: { posts: false, cards: false, reviewFrequency: 'always' },
+  })
+  run('work_update', update)
+  const b = run('board')
+  assert.equal(b.tasks[0].status, 'active')
+  assert.equal(b.posts.length + b.cards.length, 0)
+  assert.throws(
+    () => run('work_update', { ...update, status: 'done', progress: 100 }),
+    /Review required/,
+  )
+  assert.throws(
+    () =>
+      run('work_update', {
+        ...update,
+        agent: 'lead',
+        task: 'B',
+        title: 'Extra',
+        criteria: 'Tests',
+        overall: 100,
+      }),
+    /Unresolved work/,
+  )
+  assert.deepEqual(run('board'), b)
+})
+
+test('finishing a task restores the percentage of other active work', (t) => {
+  const { run } = fixture(t)
+  run('join_team', lead)
+  const start = {
+    agent: 'lead',
+    title: 'Design',
+    criteria: 'Test',
+    status: 'active',
+    progress: 30,
+    detail: 'Initial',
+    overall: 10,
+  }
+  run('work_update', { ...start, task: 'one' })
+  run('work_update', { ...start, task: 'two', progress: 80 })
+  run('work_update', {
+    agent: 'lead',
+    task: 'two',
+    status: 'done',
+    progress: 100,
+    detail: 'Tested',
+    overall: 60,
+  })
+  const b = run('board')
+  assert.equal(b.agents[0].progress, 30)
+  assert.equal(b.agents[0].status, 'active')
+  assert.equal(b.tasks.find((t) => t.id === 'one').progress, 30)
+})

@@ -14,7 +14,7 @@ import {
   selectEveryone,
 } from './team.js'
 import { libraryView, libraryAction } from './library.js'
-import { settingsDialog } from './settings.js'
+import { settingsDialog, hosted, connectionGuide } from './settings.js'
 import { landscape, paintBanners } from './forest.js'
 const $ = (s) => document.querySelector(s)
 const esc = (value) =>
@@ -41,6 +41,7 @@ const meter = (n, label = 'Progress') =>
     : `<div>${row(text(label), '<strong>' + n + '%</strong>')}<progress max="100" value="${n}"></progress></div>`
 const when = (t) => `<time>${new Date(t).toLocaleString()}</time>`
 const dialog = $('dialog')
+$('#deployment').textContent = hosted ? 'HOSTED' : 'LOCAL'
 let project,
   tab,
   board,
@@ -68,7 +69,9 @@ const folder =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6Q3 4 5 4H10L13 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z"/><path d="M3 10H21"/></svg>'
 function projects(data) {
   document.body.classList.remove('chat-open')
-  $('#crumb').textContent = '◈  LOCAL WORKSPACE'
+  $('#crumb').textContent = hosted
+    ? '◈  HOSTED WORKSPACE'
+    : '◈  LOCAL WORKSPACE'
   $('h1').textContent = 'Projects'
   $('#summary').textContent =
     data.length +
@@ -91,7 +94,7 @@ function projects(data) {
               : null)
           return `<a class="project ${percent === 100 ? 'green' : ''}" href="#${encodeURIComponent(p.project)}">
     <canvas aria-hidden="true" data-landscape="${esc(p.project)}"></canvas>
-    ${row('<div class="project-name">' + folder + title(p.project + (p.release ? ' · ' + p.release : '')) + '</div>', small('↗'))}${text(p.overview || p.goal)}
+    ${row('<div class="project-name">' + folder + title(p.project + (!hosted && p.release ? ' · ' + p.release : '')) + '</div>', small('↗'))}${text(p.overview || p.goal)}
     <div class="metrics">${meter(percent, p.progress == null ? 'Tasks complete' : 'Overall progress')}
     ${row(text(count(p.agents, 'agent') + ' · ' + count(p.tasks, 'task')), '<time title="' + new Date(p.updated).toLocaleString() + '">' + new Date(p.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '</time>')}</div></a>`
         }),
@@ -131,7 +134,7 @@ function render(b) {
   stopReading()
   $('#crumb').textContent = '← ALL PROJECTS'
   $('h1').textContent = project
-  if (b.release) {
+  if (!hosted && b.release) {
     const label = document.createElement('span')
     label.className = 'release'
     label.textContent = b.release
@@ -156,8 +159,8 @@ function render(b) {
     b.settings.library && 'Library',
     b.settings.tests && 'Tests',
     b.settings.skills && 'Skills',
-    b.gitEnabled && 'Git',
-    !legacy && 'Versions',
+    !hosted && b.gitEnabled && 'Git',
+    !hosted && !legacy && 'Versions',
     'Activity',
   ].filter(Boolean)
   if (!tabs.includes(tab)) tab = 'Overview'
@@ -183,7 +186,7 @@ function render(b) {
     (
       t,
       i,
-    ) => `<article class="task ${t.status}">${row(small(t.id + ' · ' + t.status), text(display(b, t.owner)))}${title(t.title)}${text(t.detail)}
+    ) => `<article class="task ${t.status}">${row(small(t.id + ' · ' + t.status), text(display(b, t.owner)))}${title(t.title)}${text(t.detail)}${meter(t.progress)}
  ${t.review ? text({ request: 'In review', approve: 'Approved', changes: 'Changes requested' }[t.review] + (t.reviewer ? ' · ' + display(b, t.reviewer) : '')) : ''}
  ${row(button('edit-' + i, 'Edit task'), t.review === 'request' && t.reviewer !== 'human' ? text('Awaiting ' + display(b, t.reviewer)) : button('review-' + i, t.review === 'request' ? 'Respond to review' : 'Request review'))}</article>`,
   )
@@ -351,26 +354,25 @@ const field = (k, label, value = '', type = 'input', optional = false) =>
 const choice = (k, label, options, v) =>
   `<label>${label}<select name="${k}">${options.map((o) => '<option ' + (o === v ? 'selected' : '') + '>' + o + '</option>').join('')}</select></label>`
 function connect() {
-  const url = location.origin + '/mcp'
+  const guide = connectionGuide(location)
+  const sections = guide.snippets.map(
+    ([label, value, hint]) =>
+      '<div class="mcp-snippet">' +
+      small(label) +
+      text(hint) +
+      '<div class="mcp-copy"><code>' +
+      esc(value) +
+      '</code>' +
+      button('copy', 'Copy') +
+      '</div></div>',
+  )
   modal(
     'Connect MCP',
-    text(
-      'Keep this server running. Run the command for your client once in a separate terminal.',
-    ) +
-      [
-        ['Streamable HTTP', url],
-        ['Codex', 'codex mcp add kommandcenter --url ' + url],
-        [
-          'Claude Code',
-          'claude mcp add --transport http --scope user kommandcenter ' + url,
-        ],
-      ]
-        .map(
-          ([k, v]) =>
-            small(k) +
-            row('<code>' + esc(v) + '</code>', button('copy', 'Copy')),
-        )
-        .join(''),
+    '<div class="mcp-guide">' +
+      text(guide.intro) +
+      sections.join('') +
+      text(guide.finish) +
+      '</div>',
   )
 }
 $('#connect').onclick = connect
@@ -413,7 +415,11 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       modal(
         'Settings unavailable',
-        text('Restart Kommandcenter to load the upgraded server.'),
+        text(
+          hosted
+            ? 'Check your connection and reload the dashboard.'
+            : 'Restart Kommandcenter to load the upgraded server.',
+        ),
       )
     }
     return

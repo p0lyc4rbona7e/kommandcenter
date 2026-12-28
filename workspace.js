@@ -1,3 +1,4 @@
+import { checkpoint, guidance } from './checkpoints.js'
 import { releases, releaseTools } from './releases.js'
 import { gitTools, gitService } from './git.js'
 import { skills, skillTools } from './skills.js'
@@ -35,17 +36,33 @@ const tools = {
   ...collaborationTools({ name, scope, id, body, category }),
   projects: ['List available projects and their progress.', {}, null],
   create_project: [
-    'Create or open a project. Existing data is preserved.',
+    'Create or open a project. Next call join_team, then work_update before implementation.',
     { ...scope, goal: body.optional() },
     'project',
   ],
   board: [
-    'Read team status, tasks, cards, recent communication and library index. Use after for newer events.',
+    'Read only. Use post or work_update to publish to the Board. Read team status, tasks, cards, recent communication and library index. Use after for newer events.',
     { ...scope, after: z.number().int().nonnegative().optional() },
     null,
   ],
+  work_update: [
+    'PRIMARY WORK TOOL. After join_team, use at kickoff, milestones, blockers and verified finish. Creates or claims your task and updates your percentage, Board post and linked card. Manager must include overall project percentage. Reuse task ID.',
+    {
+      ...scope,
+      agent: name,
+      task: name,
+      title: name.optional(),
+      criteria: body.optional(),
+      status: z.enum(['active', 'blocked', 'done']),
+      progress: percent,
+      detail: z.string().trim().min(1).max(199900),
+      overall: percent.optional(),
+      overview: body.optional(),
+    },
+    'work',
+  ],
   agent_status: [
-    'Register or update an agent using a stable id.',
+    'Personal status only. Join with join_team and use work_update for task milestones.',
     {
       ...id,
       name,
@@ -57,17 +74,18 @@ const tools = {
     'agent',
   ],
   progress: [
-    'Set overall completion and current focus.',
+    'Manager: set overall project percentage (0–100) and detail at each milestone unless supplied via work_update.',
     { ...scope, progress: percent.optional(), detail: body.optional() },
     'progress',
   ],
   task: [
-    'Create or replace a task. Include acceptance criteria in detail.',
+    'Delegate or rescope a task. For your own milestones prefer work_update. Include acceptance criteria in detail.',
     {
       ...id,
       title: name,
       owner: name,
       status: z.enum(['todo', 'active', 'blocked', 'review', 'done']),
+      progress: percent.optional(),
       detail: body.optional(),
     },
     'task',
@@ -157,7 +175,7 @@ export function workspace(root, workers) {
   const testing = suites(db)
   const policy = reviews(db, team.settings)
   const conversations = chat(db),
-    manager = management(db)
+    manager = management(db, workers)
   const get = (project, kind, id) =>
     JSON.parse(
       db
@@ -242,6 +260,7 @@ export function workspace(root, workers) {
         next: 'Select a project and call join_team with your own ID and display name. Use create_project for a new project.',
       }
     const { project, ...data } = input
+    manager.guard(key, project, data)
     const kind = tools[key][2]
     let keyId = data.id ?? ''
     if (kind === 'entry' || key === 'read')
@@ -256,6 +275,11 @@ export function workspace(root, workers) {
       )
     )
       throw Error('Unknown project')
+    if (key === 'work_update') {
+      const result = checkpoint(board(project), data, run)
+      wake = null // The caller is already working on this task.
+      return result
+    }
     if (key === 'release_history') return versions.history(project, data.limit)
     if (key === 'release_plan')
       return versions.plan(board(project), workers?.profile(project), data.bump)
@@ -495,6 +519,7 @@ export function workspace(root, workers) {
             ['active', 'blocked', 'todo'].includes(data.status)
               ? 'changes'
               : old.review
+          data.evidence = old.evidence
           data.reviewer = old.reviewer
           data.reviewMode = old.reviewMode
         } else if (data.status === 'done')
@@ -510,6 +535,7 @@ export function workspace(root, workers) {
     list: overview,
     version: team.version,
     requests: manager.requests,
+    guidance: (project, agent) => guidance(board(project), agent),
     close: () => db.close(),
     run(key, args) {
       db.exec(

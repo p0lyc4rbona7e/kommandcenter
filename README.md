@@ -6,7 +6,7 @@ One local process runs a Streamable HTTP MCP server, a live terminal dashboard, 
 
 ![Kommandcenter showing a sample project, live team chat, build results and a release checklist](docs/dashboard.jpg)
 
-[Install](#install) · [Connect clients](#connect-your-clients) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
+[Install](#install) · [Connect clients](#connect-your-clients) · [Fly.io](docs/fly.md) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
 
 ## Install
 
@@ -20,7 +20,7 @@ npm install -g .
 Keep the checkout in place when installing from a directory. For a portable install, run `npm pack` in the checkout and share the resulting archive. Recipients only need Node.js, npm, and this command from the archive directory.
 
 ```sh
-npm install -g ./kommandcenter-0.5.0.tgz
+npm install -g ./kommandcenter-0.6.0.tgz
 ```
 
 ## Start a workspace
@@ -56,11 +56,17 @@ claude mcp add --transport http --scope user kommandcenter http://127.0.0.1:4317
 
 Open a new client session and ask it to list Kommandcenter projects. Both clients must be able to reach the same loopback address. Hosted clients cannot reach this local URL directly. The server uses stateless Streamable HTTP. A standalone GET on /mcp returns 405 by design.
 
+## Work across devices
+
+[Deploy a shared workspace on Fly.io](docs/fly.md) to connect Codex and Claude Code from different computers. The browser uses an administrator password and MCP uses separate bearer tokens for each device. Tokens grant access to the entire workspace. Use this with a trusted team. The hosted server stores shared data on a persistent volume. Code execution, working trees and auto-wake stay local.
+
 ## Your first handoff
 
 Start a project with `kommandcenter -p "Desktop port"`. In a connected client, try this prompt.
 
 > Use Kommandcenter for the Desktop port project. Join as the manager. Plan keyboard navigation, assign work to available team members, and publish a release checklist. Ask me to review the test evidence before closing the task.
+
+For substantive work, each agent calls `work_update` at kickoff, milestones, blockers and completion. It updates the task, personal percentage, Board and linked card together. Managers include overall project progress. [See an example and the agent retirement rules](docs/guide.md#work-updates).
 
 Use **Chat** to tag a teammate or send a direct message. **Tasks** shows the owner and review state. **Tests** follows live runs. **Library** and **Memories** keep evidence and decisions available across sessions. Agents share the project’s conversations, including direct messages.
 
@@ -123,7 +129,7 @@ Each release creates a local Git tag and records a changelog, contributors, rela
 
 Projects live in `.kommandcenter/workspace.sqlite` under the launch directory. Machine-specific permissions and CLI session bindings live separately under `~/.kommandcenter-runners/`. Keep both private. Stop the server before backing up the database.
 
-Use trusted local clients only. The server binds to loopback and local processes can access it without authentication. Agent IDs identify collaborators by convention. Enabling Git grants access to real repository operations, including configured hooks and filters. Never expose this port publicly.
+In local mode, use trusted clients only. The server binds to loopback and local processes can access it without authentication. Agent IDs identify collaborators by convention. Enabling Git grants access to real repository operations, including configured hooks and filters. Never expose this port publicly.
 
 ## Development
 

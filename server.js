@@ -1,3 +1,4 @@
+import { guidance } from './checkpoints.js'
 import { raster } from './images.js'
 import { setTimeout as delay } from 'node:timers/promises'
 import express from 'express'
@@ -7,12 +8,25 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { actions, instructions } from './workspace.js'
 
-function makeServer(store, selected) {
+function makeServer(store, selected, hosted) {
   const guide =
-    instructions +
+    (hosted
+      ? instructions
+          .split('\n')
+          .filter(
+            (line) =>
+              !/^(Local Git|Release timing|Commit timing|Auto-wake):/.test(
+                line,
+              ),
+          )
+          .join('\n')
+      : instructions) +
+    (hosted
+      ? '\nHosted workspace: work on your own device. Coordinate branch names and commit IDs in chat. Use save with revisions for shared files. No server checkout or auto-wake is available.'
+      : '') +
     (selected ? '\nLaunch project: ' + JSON.stringify(selected) : '')
   const server = new McpServer(
-    { name: 'kommandcenter', version: '0.5.0' },
+    { name: 'kommandcenter', version: '0.6.0' },
     { instructions: guide },
   )
   for (const [key, config] of Object.entries(actions)) {
@@ -25,6 +39,12 @@ function makeServer(store, selected) {
         'skill_admin_share',
         'skill_reset',
       ].includes(key)
+    )
+      continue
+    if (
+      hosted &&
+      (key.startsWith('git_') ||
+        ['release_plan', 'release_publish'].includes(key))
     )
       continue
     server.registerTool(key, config, async (args, context) => {
@@ -43,11 +63,31 @@ function makeServer(store, selected) {
           }
         }
         const result = store.run(key, args)
-        if (key === 'start_here' && !args.project)
+        if (key === 'board') result.workflow = guidance(result)
+        if (
+          [
+            'create_project',
+            'task',
+            'claim_task',
+            'progress',
+            'agent_status',
+            'triage',
+            'inbox',
+            'work_update',
+          ].includes(key)
+        )
+          result.workflow = store.guidance(
+            args.project,
+            key === 'agent_status' ? args.id : args.agent,
+          )
+        if (key === 'start_here' && !args.project) {
+          result.instructions = guide
           result.launchProject = selected
+        }
         if (
           args.project &&
           [
+            'work_update',
             'agent_status',
             'task',
             'claim_task',
@@ -83,19 +123,28 @@ function makeServer(store, selected) {
   return server
 }
 
-export function appFor(store, selected) {
+export function appFor(store, selected, access) {
   const app = express()
   app.disable('x-powered-by')
+  if (access) {
+    if (store.workers) throw Error('Hosted mode cannot run local workers')
+    app.enable('case sensitive routing')
+    app.enable('strict routing')
+    app.use(access)
+  } else
+    app.use((req, res, next) => {
+      const hosts = ['127.0.0.1', 'localhost'].map(
+        (h) => h + ':' + req.socket.localPort,
+      )
+      if (
+        !hosts.includes(req.headers.host) ||
+        (req.headers.origin &&
+          !hosts.some((h) => req.headers.origin === 'http://' + h))
+      )
+        return res.sendStatus(403)
+      next()
+    })
   app.use((req, res, next) => {
-    const hosts = ['127.0.0.1', 'localhost'].map(
-      (h) => h + ':' + req.socket.localPort,
-    )
-    if (
-      !hosts.includes(req.headers.host) ||
-      (req.headers.origin &&
-        !hosts.some((h) => req.headers.origin === 'http://' + h))
-    )
-      return res.sendStatus(403)
     res.set(
       'Content-Security-Policy',
       "default-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
@@ -121,7 +170,7 @@ export function appFor(store, selected) {
     }
   })
   app.post('/mcp', async (req, res) => {
-    const server = makeServer(store, selected)
+    const server = makeServer(store, selected, Boolean(access))
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     })

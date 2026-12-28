@@ -1,5 +1,54 @@
 import { wakeFields } from './wake.js'
 import { avatar } from './team.js'
+export const hosted = location.protocol === 'https:'
+
+export function connectionGuide({ origin, protocol }) {
+  const url = origin + '/mcp'
+  const codex = 'codex mcp add kommandcenter --url ' + url
+  const endpoint = ['Streamable HTTP', url]
+  if (protocol !== 'https:')
+    return {
+      intro:
+        'Keep this server running. Run the command for your client once in a separate terminal.',
+      snippets: [
+        endpoint,
+        ['Codex', codex],
+        [
+          'Claude Code',
+          'claude mcp add --transport http --scope user kommandcenter ' + url,
+        ],
+      ],
+    }
+  const config = {
+    mcpServers: {
+      kommandcenter: {
+        type: 'http',
+        url,
+        headers: { Authorization: 'Bearer ${KC_TOKEN}' },
+      },
+    },
+  }
+  return {
+    intro:
+      'Set KC_TOKEN in the environment that launches your client. Use one device token from KC_MCP_TOKENS. Keep the token and dashboard password out of code and chat.',
+    snippets: [
+      endpoint,
+      [
+        'Codex',
+        codex + ' --bearer-token-env-var KC_TOKEN',
+        'Run once in your terminal.',
+      ],
+      [
+        'Claude Code · .mcp.json',
+        JSON.stringify(config, null, 2),
+        'Add this to .mcp.json at the project root. If the file exists, merge just the kommandcenter entry into mcpServers. Leave the variable reference intact.',
+      ],
+    ],
+    finish:
+      'Start a new session and ask the agent to call start_here. Hosted projects rely on connected clients to run tasks.',
+  }
+}
+
 const labels = {
   chat: 'Team chat and groups',
   posts: 'Message board',
@@ -19,7 +68,9 @@ export async function settingsDialog(
 ) {
   const scope = general ? {} : { project }
   const config = await api('settings', scope)
-  const runner = await api('runner-settings', scope).catch(() => null)
+  const runner = hosted
+    ? null
+    : await api('runner-settings', scope).catch(() => null)
   const wake = wakeFields(runner, board, general)
   const human = config.human
   const profile = general
@@ -42,24 +93,25 @@ export async function settingsDialog(
   }
   const safe = (value) =>
     String(value ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
-  const releases =
-    '<h3>Commits and versions</h3>' +
-    reviewField('commitMode', 'Agent commits', {
-      verified: 'Verified changes',
-      handoff: 'At handoff',
-      human: 'Dashboard only',
-    }) +
-    reviewField('releaseMode', 'Publish releases', {
-      milestone: 'Manager at milestones',
-      merge: 'After approved merges',
-      human: 'Dashboard only',
-      off: 'Off',
-    }) +
-    reviewField('releaseChecks', 'Release checks', {
-      reported: 'Check reported runs',
-      required: 'Require all suites',
-    }) +
-    `<label>Release branch<input name="releaseBranch" maxlength="100" ${general ? 'required' : ''} placeholder="Default · ${safe(config.defaults.releaseBranch)}" value="${safe((general ? config.defaults : config.overrides).releaseBranch)}"></label>
+  const releases = hosted
+    ? ''
+    : '<h3>Commits and versions</h3>' +
+      reviewField('commitMode', 'Agent commits', {
+        verified: 'Verified changes',
+        handoff: 'At handoff',
+        human: 'Dashboard only',
+      }) +
+      reviewField('releaseMode', 'Publish releases', {
+        milestone: 'Manager at milestones',
+        merge: 'After approved merges',
+        human: 'Dashboard only',
+        off: 'Off',
+      }) +
+      reviewField('releaseChecks', 'Release checks', {
+        reported: 'Check reported runs',
+        required: 'Require all suites',
+      }) +
+      `<label>Release branch<input name="releaseBranch" maxlength="100" ${general ? 'required' : ''} placeholder="Default · ${safe(config.defaults.releaseBranch)}" value="${safe((general ? config.defaults : config.overrides).releaseBranch)}"></label>
   <p>Agents group related work into verified commits. Automatic releases create local tags for fixes and features after an approved merge. Major versions always need your approval in Versions. Require all suites to block untested releases.</p>`
   const review =
     '<h3>Reviews</h3>' +
@@ -98,6 +150,18 @@ export async function settingsDialog(
       if (runner)
         await api('runner-configure', { ...scope, values: wake.read(data) })
       const values = {}
+      // configure replaces the entire settings object. Retain hidden Git preferences.
+      if (hosted) {
+        const previous = general ? config.defaults : config.overrides
+        for (const key of [
+          'commitMode',
+          'releaseMode',
+          'releaseChecks',
+          'releaseBranch',
+        ]) {
+          if (previous[key] !== undefined) values[key] = previous[key]
+        }
+      }
       for (const k in labels) if (data[k]) values[k] = data[k] === 'true'
       for (const k of [
         'reviewMode',

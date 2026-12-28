@@ -62,7 +62,8 @@ export function avatar(agent) {
 const agentFor = (b, id) =>
   id === 'human'
     ? (b.human ?? { id, name: 'You' })
-    : (b.agents.find((a) => a.id === id) ?? { id, name: 'Unregistered agent' })
+    : (b.agents.find((a) => a.id === id) ??
+      b.retired?.find((a) => a.id === id) ?? { id, name: 'Unregistered agent' })
 const directories = new WeakMap()
 function directory(b) {
   if (directories.has(b)) return directories.get(b)
@@ -147,13 +148,30 @@ function author(b, id) {
   return `<span class="team-author">${avatar(a)}<b>${escape(a.name)}</b></span>`
 }
 function team(b) {
+  const manager = b.members?.find((m) => m.role === 'manager')?.agent
+  const retired = b.retired?.length
+    ? '<details><summary>Retired agents (' +
+      b.retired.length +
+      ')</summary>' +
+      b.retired
+        .map(
+          (a) =>
+            '<article>' +
+            row(author(b, a.id), time(a.updated)) +
+            '<p>' +
+            escape(a.reason || 'Removed from the active roster') +
+            '</p></article>',
+        )
+        .join('') +
+      '</details>'
+    : ''
   const agents = b.agents.map(
     (a, i) => `<article>
  ${row(author(b, a.id), '<small>' + escape(a.status) + '</small>')}
  <p>${escape(handle(b, a.id))} · ${escape(a.role)}</p>
  ${a.wake ? '<div class="wake-state">' + escape(a.wake.provider) + ' · ' + escape(a.wake.state) + '<br>' + escape(a.wake.detail ?? '') + '</div>' : ''}
  <p>${escape(a.detail)}</p><div>${escape(a.progress)}%<progress value="${escape(a.progress)}" max="100"></progress></div>
- <div class="team-controls">${action('profile-' + i, 'Profile')}${b.settings.chat ? action('dm-' + i, 'Message') : ''}${b.settings.steering ? action('steer-' + i, 'Steer', 'primary') : ''}</div></article>`,
+ <div class="team-controls">${action('profile-' + i, 'Profile')}${b.settings.chat ? action('dm-' + i, 'Message') : ''}${b.settings.steering ? action('steer-' + i, 'Steer', 'primary') : ''}${b.retired && a.id !== manager ? action('retire-' + i, 'Remove') : ''}</div></article>`,
   )
   const directives = b.directives.map(
     (d) => `<article>
@@ -166,6 +184,7 @@ function team(b) {
     (agents.length
       ? '<div class="grid">' + agents.join('') + '</div>'
       : empty('Agents appear here after they register their status.')) +
+    retired +
     (b.settings.steering
       ? '<h2>Steering requests</h2>' +
         (directives.length
@@ -221,11 +240,21 @@ function quote(b, seq) {
         '</blockquote>'
     : '<blockquote>Earlier message #' + escape(seq) + '</blockquote>'
 }
-function messageRow(b, e) {
+function messageRow(b, e, archived) {
   const controls = emojis
     .map((emoji, index) => {
       const people = e.reactions?.[emoji] ?? []
       const names = people.map((id) => agentFor(b, id).name).join(', ')
+      if (archived)
+        return people.length
+          ? '<span title="' +
+              escape(names) +
+              '">' +
+              emoji +
+              ' ' +
+              people.length +
+              '</span>'
+          : ''
       return `<button type="button" class="${people.length ? 'reacted' : ''}" aria-pressed="${people.includes('human')}" title="${escape(names || 'React with ' + emoji)}" data-action="team-react-${Number(e.seq)}-${index}">${emoji}${people.length ? ' ' + people.length : ''}</button>`
     })
     .join('')
@@ -246,7 +275,7 @@ function messageRow(b, e) {
     : e.from === 'human'
       ? '✓ Sent'
       : ''
-  return `<div class="team-line" ${e.from !== 'human' && !e.seenBy?.includes('human') ? 'data-unread="' + Number(e.seq) + '"' : ''}>${row(author(b, e.from), time(e.updated))}<div class="team-content">${e.replyTo ? quote(b, e.replyTo) : ''}<p>${resolve(b, e.text, e.mentions, true)}</p>${gallery(b.project, e.images)}<div class="team-reactions">${controls}${action('reply-' + Number(e.seq), 'Reply')}${task}<span class="team-receipt">${receipt}</span></div></div></div>`
+  return `<div class="team-line" ${e.from !== 'human' && !e.seenBy?.includes('human') ? 'data-unread="' + Number(e.seq) + '"' : ''}>${row(author(b, e.from), time(e.updated))}<div class="team-content">${e.replyTo ? quote(b, e.replyTo) : ''}<p>${resolve(b, e.text, e.mentions, true)}</p>${gallery(b.project, e.images)}<div class="team-reactions">${controls}${archived ? '' : action('reply-' + Number(e.seq), 'Reply')}${task}<span class="team-receipt">${receipt}</span></div></div></div>`
 }
 function composer(b, room, draft) {
   return `<div class="team-compose">
@@ -305,6 +334,7 @@ function mount(b, room, key, draft, { api, refresh }) {
     log.scrollTop = scroll
     observeMessages(log, b.project, api)
     const area = q('textarea')
+    if (!area) return
     const submit = q('[data-action="team-submit"]')
     const update = () => {
       q('.team-answer').innerHTML = draft.reply
@@ -486,7 +516,8 @@ function chat(b, ctx) {
     drafts.set(key, { text: '', tags: new Set(), lastSignal: 0 })
   const draft = drafts.get(key)
   mount(b, room, key, draft, ctx)
-  const log = messages.map((e) => messageRow(b, e)).join('')
+  const archived = b.retired?.some((a) => a.id === room.to)
+  const log = messages.map((e) => messageRow(b, e, archived)).join('')
   const recipients = room.group?.members.map((id) => handle(b, id)).join(', ')
   return `<div class="team-chat" data-room="${escape(key)}">
  <article class="team-rooms"><small>CHANNELS</small>
@@ -516,7 +547,7 @@ function chat(b, ctx) {
  ${recipients ? '<p>' + escape(recipients) + '</p>' : ''}
  <div class="team-scroll">${log || empty('No recent messages here.')}</div>
  <div class="team-typing" role="status"></div>
- ${composer(b, room, draft)}<p class="team-visibility">Visible to project members</p>
+ ${archived ? '<p>This agent was removed. Conversation history is read-only.</p>' : composer(b, room, draft)}<p class="team-visibility">Visible to project members</p>
  </article></div>`
 }
 export function teamView(tab, b, ctx = {}) {
@@ -546,6 +577,21 @@ export function teamAction(
   const param = decodeURIComponent(parts.join('-'))
   const a = b.agents[param]
   const send = (name, args) => api(name, { project, ...args })
+  if (key === 'retire' && a) {
+    return modal(
+      'Remove ' + a.name + '?',
+      '<p>This permanently retires @' +
+        escape(a.id) +
+        ' and removes the agent from groups. Their messages, completed work and history remain. Direct reports move to the project manager.</p><p>Resolve open assignments, steering and reviews and disconnect any local runner first.</p><label>Reason (optional)<input name="reason" maxlength="100"></label>',
+      (data) =>
+        send('remove_agent', {
+          agent: 'human',
+          member: a.id,
+          reason: data.reason.trim() || undefined,
+        }),
+      'Remove agent',
+    )
+  }
   if (key === 'room') {
     selections.set(project, param)
     document.querySelector('.team-chat').outerHTML = chat(b, { api, refresh })

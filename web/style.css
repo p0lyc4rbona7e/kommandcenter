@@ -952,3 +952,47 @@ h1 .release {
 #versions summary {
   cursor: pointer;
 }
+.mcp-guide,
+.mcp-snippet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.mcp-guide {
+  gap: 18px;
+  min-width: 0;
+}
+.mcp-snippet {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.mcp-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.mcp-copy code {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  tab-size: 2;
+  user-select: all;
+}
+.mcp-copy button {
+  font-size: 13px;
+}
+dialog:has(.mcp-guide) {
+  width: min(690px, 95%);
+}
+@media (max-width: 520px) {
+  .mcp-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mcp-copy button {
+    justify-self: end;
+  }
+  .mcp-copy code {
+    font-size: 12px;
+  }
+}

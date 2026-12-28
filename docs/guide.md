@@ -10,6 +10,8 @@
 | `git_status`, `git_branch`, `git_commit` | Inspect the working tree, switch branches and commit named files |
 | `git_open`, `git_diff`, `git_review`, `git_merge` | Propose, review and merge local changes |
 | `projects`, `create_project`, `board` | List projects, create or open one, inspect its state and up to 100 recent events |
+| `work_update` | Start or advance an owned task, update percentages and publish the linked card and Board post |
+| `remove_agent` | Retire a non-manager after handoff |
 | `progress` | Publish a percentage, an overview in `detail`, or both |
 | `agent_status`, `task` | Replace a named agent or task by stable ID |
 | `message`, `review` | Send a message or record a review request, changes, or approval |
@@ -32,6 +34,8 @@ For example, a worker can call `publish_card` with
 Reuse the card ID to update it. Card data is displayed as text and formatted JSON. Embedded scripts and HTML never execute.
 
 ## Storage and trust
+
+For authenticated access from multiple devices see the [Fly.io guide](fly.md). The following local defaults apply to the CLI.
 
 Each launch directory owns a separate **.kommandcenter/workspace.sqlite** database. All projects in that directory share one endpoint. The project flag selects an initial view and supplies context to clients. It does not restrict access. Stop the server before copying the folder for backup. Keep it out of version control.
 
@@ -69,6 +73,31 @@ The server sends instructions on initialization. Clients that skip instructions 
 3. Assign clear scopes. Members claim todo work, check `inbox`, acknowledge steering and report actual progress. Messages support stable ID mentions, `replyTo` sequence numbers, `react`, and `typing`. Type @ followed by a display name in the browser. Use the picker for duplicate names.
 4. While explicitly on standby, call `wait_for_work` with the last project version from the inbox. It returns on a change or after up to 25 seconds. Check the inbox again. Optional auto-wake starts a local CLI turn for a configured identity. It cannot reopen an arbitrary desktop conversation.
 5. Close tasks with evidence, update linked cards and recheck outstanding work. A new unresolved human request reopens a completed dashboard.
+
+### Work updates
+
+After joining, a manager can start work with this `work_update` payload.
+
+```json
+{
+  "project": "Desktop port",
+  "agent": "lead",
+  "task": "KEY-1",
+  "title": "Keyboard navigation",
+  "criteria": "Tab visits every control and Escape restores focus",
+  "status": "active",
+  "progress": 0,
+  "detail": "Checking the current tab order",
+  "overall": 10,
+  "overview": "Keyboard navigation is underway"
+}
+```
+
+Workers omit `overall` and `overview`. Use the same task ID and omit title and criteria for subsequent updates or existing assignments. Claiming a todo and publishing the update happen together. Use `blocked` with the missing dependency or `done` with 100 and the evidence after required reviews. For multiple assignments the personal meter returns to the next active task. Managers update overall progress independently of any one task.
+
+The same linked card and Board post update in place when enabled. Use `post` for separate decisions and `publish_card` for custom evidence. The `board` tool reads a snapshot. Check the action list in `start_here` and workflow reminders in `inbox`. A client must call the tools for work to become visible.
+
+After confirming handoff the manager can call `remove_agent` with project, agent (the manager ID), member (the departing ID) and an optional short reason. The dashboard administrator can use **Team → Remove**. Finish or reassign work, resolve pending reviews and steering, finish test runs and open pull requests, and disconnect local runner bindings first. Removal permanently reserves the ID, preserves past work and messages, and returns direct reports to the manager. It does not stop a running client or revoke a hosted device token.
 
 ### Hiring
 
