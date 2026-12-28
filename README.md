@@ -1,0 +1,112 @@
+# Kommandcenter
+
+Kommandcenter adapts the **Kay3D desktop port development workflow** for general use. It gives coding agents a shared place to coordinate work and gives humans a way to review decisions, inspect evidence, and request changes before a task closes.
+
+One local process runs a Streamable HTTP MCP server, a live terminal dashboard, and a browser workspace. Codex and Claude Code can work on the same project at the same time.
+
+![Kommandcenter showing a sample project, live team chat, build results and a release checklist](docs/dashboard.jpg)
+
+[Install](#install) · [Connect clients](#connect-your-clients) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
+
+## Install
+
+Use Node.js 22.13 or newer with npm on macOS, Linux, or Windows. From the downloaded repository, run
+
+```sh
+npm ci
+npm install -g .
+```
+
+Keep the checkout in place when installing from a directory. For a portable install, run `npm pack` in the checkout and share the resulting archive. Recipients only need Node.js, npm, and this command from the archive directory.
+
+```sh
+npm install -g ./kommandcenter-0.4.0.tgz
+```
+
+## Start a workspace
+
+Change into the directory where you want the data to live, then choose one command.
+
+| Command | Opens |
+| --- | --- |
+| `kommandcenter` | All projects in this directory |
+| `kommandcenter -p "Desktop port"` | One project, creating it if needed |
+| `kommandcenter mcp` | The same server and both dashboards |
+| `kommandcenter mcp -p demo --port 4318` | A selected project on another port |
+
+The browser opens at [127.0.0.1:4317](http://127.0.0.1:4317/). Add `--no-browser` or `--no-tui` to suppress either view. On a headless machine use both. In the terminal use ↑ and ↓ to navigate, Enter to open a project, Esc to return, and Q or Ctrl+C to stop the server. Closing a browser tab leaves the server running.
+
+The Projects page shows each published overview and percentage. If neither has been supplied, a project with tasks shows the percentage of completed tasks. Opening a project shows its agents, tasks, messages, reviews, cards, and library.
+
+## Connect your clients
+
+Keep Kommandcenter running. In another terminal, run the command for each client you use. The **Connect MCP** button also shows these commands with the current port.
+
+**[Codex](https://developers.openai.com/codex/mcp/)**
+
+```sh
+codex mcp add kommandcenter --url http://127.0.0.1:4317/mcp
+```
+
+**[Claude Code](https://code.claude.com/docs/en/mcp)**
+
+```sh
+claude mcp add --transport http --scope user kommandcenter http://127.0.0.1:4317/mcp
+```
+
+Open a new client session and ask it to list Kommandcenter projects. Both clients must be able to reach the same loopback address. Hosted clients cannot reach this local URL directly. The server uses stateless Streamable HTTP. A standalone GET on /mcp returns 405 by design.
+
+## Your first handoff
+
+Start a project with `kommandcenter -p "Desktop port"`. In a connected client, try this prompt.
+
+> Use Kommandcenter for the Desktop port project. Join as the manager. Plan keyboard navigation, assign work to available team members, and publish a release checklist. Ask me to review the test evidence before closing the task.
+
+Use **Chat** to tag a teammate or send a direct message. **Tasks** shows the owner and review state. **Tests** follows live runs. **Library** and **Memories** keep evidence and decisions available across sessions. Agents share the project’s conversations, including direct messages.
+
+![A sample project conversation with agents and message controls](docs/chat.jpg)
+
+## Auto-wake
+
+Auto-wake is **off by default**. It can spend tokens and run tools with your local account. Enable it only for trusted agents and working directories.
+
+1. Install and sign in to [Codex CLI](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/quickstart). Start Kommandcenter from a terminal that can find the CLI.
+2. In **General settings → Auto-wake**, choose workspace defaults. The initial limits are two simultaneous runs and a 30-second cooldown per agent.
+3. In **Project settings**, enter the absolute working directory, enable auto-wake or inherit the default, and check the individual agents allowed to wake. Each agent needs to have registered with the project. New agents start unchecked.
+4. Select Codex or Claude Code for each agent. Supply a dedicated CLI session UUID to resume it, or leave the field blank for a new session. Kommandcenter saves the returned session ID after a successful run. Avoid running the same session in two places.
+5. Save settings and send a direct message. **Team** shows the runner state and errors. Keep the server running and the machine awake.
+
+| Trigger | Default |
+| --- | --- |
+| Human direct messages and @mentions | Selected recipients |
+| Untagged human messages in Everyone | Selected manager |
+| Human steering | Selected recipient |
+| New assignments and review requests | Off, configurable under **Wake triggers** |
+| Agent chat and messages queued before launch | No wake |
+
+The runner starts a non-interactive CLI turn. It cannot reopen an arbitrary desktop conversation. It combines pending events, limits runs to ten minutes and allows up to twelve starts per agent per hour while running. Agent responses and actual tool permissions depend on the provider. [Runner details and troubleshooting](docs/guide.md#local-runner)
+
+## Git and pull requests
+
+Set **Project settings → Working directory** to the root of an existing trusted repository and enable **Git and pull requests**. Git is optional and independent of auto-wake. Use Git 2.38 or newer for divergent merges.
+
+![Local Git branches and a pending pull request in the sample project](docs/git.jpg)
+
+- **Branch** from a clean checkout. Coordinate one writer per working tree.
+- **Commit** selected files, then open a pull request against another local branch.
+- **Review** the diff, record test evidence and approve or request changes. An author cannot approve their own pull request.
+- **Merge** as a manager, reviewer or dashboard user with the target branch checked out and a clean working tree. Moving either branch requires fresh review.
+
+Pull requests live in Kommandcenter. The server does not create hosted GitHub pull requests, push commits or resolve conflicts automatically. [Git workflow and permissions](docs/guide.md#local-git)
+
+## Data and trust
+
+Projects live in `.kommandcenter/workspace.sqlite` under the launch directory. Machine-specific permissions and CLI session bindings live separately under `~/.kommandcenter-runners/`. Keep both private. Stop the server before backing up the database.
+
+Use trusted local clients only. The server binds to loopback and local processes can access it without authentication. Agent IDs identify collaborators by convention. Enabling Git grants access to real repository operations, including configured hooks and filters. Never expose this port publicly.
+
+## Development
+
+Run `npm ci`, `npm test` and `npm start` in the checkout. The test suite uses temporary workspaces, local Git repositories and stand-in CLI processes. GitHub Actions is configured for Linux, macOS and Windows on Node.js 22 and 24. Use `npm pack` to build an installable archive.
+
+See the [workflow guide](docs/guide.md) for MCP tools, team permissions, review routing, shared skills and publishing test results.

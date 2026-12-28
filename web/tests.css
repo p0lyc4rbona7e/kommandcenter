@@ -1,0 +1,107 @@
+.checks-page h2 {
+  margin-top: 10px;
+}
+.checks-summary,
+.checks-item,
+.checks-counts,
+.checks-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.checks-summary,
+.checks-item {
+  justify-content: space-between;
+}
+.checks-summary > div,
+.checks-item > div,
+.checks-case b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checks-counts {
+  gap: 6px;
+}
+.checks-counts span,
+.checks-case span {
+  font:
+    12px/1.5 Space,
+    monospace;
+  border-radius: 6px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.checks-passed {
+  color: var(--green);
+}
+.checks-failed {
+  color: #ff918a;
+}
+[data-theme='Parchment'] .checks-failed {
+  color: #992f21;
+}
+.checks-skipped {
+  color: var(--dim);
+}
+.checks-actions {
+  margin-top: auto;
+}
+.checks-log {
+  gap: 0;
+  padding-block: 7px;
+}
+.checks-item,
+.checks-case {
+  padding-block: 14px;
+}
+.checks-item + .checks-item,
+.checks-case + .checks-case {
+  border-top: 1px solid var(--line);
+}
+.checks-item > div:first-child,
+.checks-case b {
+  flex: 1 1 160px;
+}
+.checks-case pre {
+  margin-top: 10px;
+}
+.checks-cases {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.checks-links {
+  overflow: auto;
+  max-height: 165px;
+  border-radius: 8px;
+  min-width: 0;
+  border: 1px solid var(--line);
+}
+.checks-links label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.checks-links input {
+  width: auto;
+  accent-color: var(--orange);
+}
+.checks-source {
+  font:
+    13px/1.6 Space,
+    monospace;
+  min-height: 170px;
+  resize: vertical;
+}
+@media (max-width: 650px) {
+  .checks-item > div:first-child {
+    flex-basis: 100%;
+  }
+  .checks-item {
+    align-items: flex-start;
+  }
+  .checks-actions button {
+    flex: 1;
+  }
+}

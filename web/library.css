@@ -1,0 +1,107 @@
+.lib-tools,
+.lib-row,
+.lib-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.lib-tools input,
+.lib-tools select {
+  margin: 0;
+}
+.lib-tools input {
+  flex: 1;
+  min-width: 140px;
+}
+.lib-tools select {
+  width: auto;
+}
+.lib-list {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lib-row {
+  padding: 14px 18px;
+  flex-wrap: wrap;
+}
+.lib-row[hidden],
+#lib-empty[hidden] {
+  display: none;
+}
+.lib-row:not([hidden]) ~ .lib-row {
+  border-top: 1px solid var(--line);
+}
+.lib-row:hover {
+  background: color-mix(in srgb, var(--orange) 4%, transparent);
+}
+.lib-row small {
+  min-width: 66px;
+}
+.lib-row .lib-path {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 120px;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  font:
+    14px/1.5 Space,
+    monospace;
+}
+.lib-row time {
+  color: var(--dim);
+}
+.lib-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+dialog:has(#lib-preview, #lib-picture, #lib-editor) {
+  width: min(860px, 95%);
+}
+#lib-preview,
+#lib-editor,
+#lib-picture {
+  max-height: 55vh;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  font:
+    13px/1.65 Space,
+    monospace;
+  tab-size: 2;
+}
+#lib-preview {
+  white-space: pre;
+}
+#lib-editor {
+  height: 45vh;
+  resize: vertical;
+}
+#lib-picture {
+  object-fit: contain;
+  max-width: 100%;
+  align-self: center;
+}
+@media (max-width: 680px) {
+  .lib-tools {
+    flex-wrap: wrap;
+  }
+  .lib-tools input {
+    flex-basis: 100%;
+  }
+  .lib-tools select {
+    flex: 1;
+  }
+  .lib-row time {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .lib-row small {
+    min-width: 0;
+  }
+}

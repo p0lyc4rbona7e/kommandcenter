@@ -1,0 +1,63 @@
+.skill-card .skill-actions,
+.skill-rights,
+.skill-permissions,
+.skill-confirm,
+.skill-permissions label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.skill-card .skill-actions {
+  margin-top: auto;
+}
+.skill-card h3 {
+  font-size: 21px;
+}
+.skill-grants,
+.skill-keys {
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.skill-grants > .row,
+.skill-keys > .row {
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.skill-keys > .row:first-child {
+  padding-top: 0;
+  border: 0;
+}
+.skill-keys > .row:last-child {
+  padding-bottom: 0;
+}
+.skill-rights small {
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+}
+.skill-rights button {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.skill-confirm input,
+.skill-permissions input {
+  width: auto;
+  accent-color: var(--orange);
+  margin: 0;
+}
+.skill-confirm,
+.skill-permissions label {
+  cursor: pointer;
+}
+.skill-permissions {
+  min-width: 0;
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  gap: 18px;
+}
+#skill-preview {
+  overflow-wrap: anywhere;
+}

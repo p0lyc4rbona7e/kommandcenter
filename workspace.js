@@ -1,0 +1,502 @@
+import { gitTools, gitService } from './git.js'
+import { skills, skillTools } from './skills.js'
+import { raster } from './images.js'
+import { suites, suiteTools } from './suites.js'
+import { reviews } from './reviews.js'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { collaboration, collaborationTools } from './collaboration.js'
+import { z } from 'zod'
+
+import { chat, chatTools } from './chat.js'
+import { management, managementTools, instructions } from './management.js'
+export { instructions }
+
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[^\p{Cc}]+$/u)
+const body = z.string().min(1).max(200000)
+const percent = z.number().int().min(0).max(100)
+const scope = { project: name }
+const id = { ...scope, id: name }
+const category = z.enum(['memory', 'skill', 'file'])
+const tools = {
+  ...gitTools({ scope, name, body }),
+  ...skillTools({ scope, name, body, id }),
+  ...suiteTools({ scope, name, body, id }),
+  ...managementTools({ name, scope, body }),
+  ...chatTools({ name, scope }),
+  ...collaborationTools({ name, scope, id, body, category }),
+  projects: ['List available projects and their progress.', {}, null],
+  create_project: [
+    'Create or open a project. Existing data is preserved.',
+    { ...scope, goal: body.optional() },
+    'project',
+  ],
+  board: [
+    'Read team status, tasks, cards, recent communication and library index. Use after for newer events.',
+    { ...scope, after: z.number().int().nonnegative().optional() },
+    null,
+  ],
+  agent_status: [
+    'Register or update an agent using a stable id.',
+    {
+      ...id,
+      name,
+      role: name,
+      status: z.enum(['idle', 'active', 'blocked', 'review', 'done']),
+      progress: percent,
+      detail: body.optional(),
+    },
+    'agent',
+  ],
+  progress: [
+    'Set overall completion and current focus.',
+    { ...scope, progress: percent.optional(), detail: body.optional() },
+    'progress',
+  ],
+  task: [
+    'Create or replace a task. Include acceptance criteria in detail.',
+    {
+      ...id,
+      title: name,
+      owner: name,
+      status: z.enum(['todo', 'active', 'blocked', 'review', 'done']),
+      detail: body.optional(),
+    },
+    'task',
+  ],
+  message: [
+    'Send a persistent team message. Use all to broadcast. Attach images by passing saved base64 library file paths in images. Pass mentions as an array of agent IDs to tag them.',
+    {
+      ...scope,
+      from: name,
+      to: name,
+      text: body,
+      images: z.array(name).max(6).optional(),
+      replyTo: z.number().int().positive().optional(),
+      mentions: z.array(name).max(100).optional(),
+    },
+    'message',
+  ],
+  review: [
+    'Request review at handoff using to auto for project routing. Check settings first. Only the assigned reviewer may approve or request changes. Include evidence in text.',
+    {
+      ...scope,
+      task: name,
+      from: name,
+      to: name,
+      decision: z.enum(['request', 'approve', 'changes']),
+      text: body,
+    },
+    'review',
+  ],
+  publish_card: [
+    'Create or replace a themed card. Link agents and tasks by ID. Attach saved image file paths via images. Choose metrics for key/value objects, checklist for booleans, table for arrays of records, code or note for text. Chat layout shows the latest Everyone messages. Reuse the ID to update.',
+    {
+      ...id,
+      title: name,
+      content: z.json(),
+      images: z.array(name).max(6).optional(),
+      agents: z.array(name).max(100).optional(),
+      tasks: z.array(name).max(100).optional(),
+      wide: z.boolean().optional(),
+      layout: z
+        .enum(['note', 'metrics', 'checklist', 'table', 'code', 'chat'])
+        .optional(),
+      progress: percent.optional(),
+      accent: z.enum(['orange', 'green', 'blue', 'red']).optional(),
+    },
+    'card',
+  ],
+  save: [
+    'Store shared text by category and logical path. For binary files use base64. Pass expected revision (0 for new) to prevent lost updates.',
+    {
+      ...scope,
+      category,
+      path: name,
+      content: z.string().min(1).max(6000000),
+      encoding: z.enum(['text', 'base64']).optional(),
+      revision: z.number().int().nonnegative().optional(),
+    },
+    'entry',
+  ],
+  read: [
+    'Read a library entry and its revision.',
+    { ...scope, category, path: name },
+    null,
+  ],
+}
+export const actions = Object.fromEntries(
+  Object.entries(tools).map(([key, [description, fields]]) => [
+    key,
+    { description, inputSchema: z.object(fields).strict() },
+  ]),
+)
+
+export function workspace(root, workers) {
+  const dir = join(root, '.kommandcenter')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(join(dir, 'workspace.sqlite'))
+  db.exec(`PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS records (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, kind TEXT, id TEXT,
+      data TEXT, UNIQUE(project,kind,id)
+    )`)
+  let wake
+  const team = collaboration(db)
+  const git = gitService(db)
+  const registry = skills(db)
+  const testing = suites(db)
+  const policy = reviews(db, team.settings)
+  const conversations = chat(db),
+    manager = management(db)
+  const get = (project, kind, id) =>
+    JSON.parse(
+      db
+        .prepare('SELECT data FROM records WHERE project=? AND kind=? AND id=?')
+        .get(project, kind, id)?.data ?? 'null',
+    )
+  const list = () =>
+    db
+      .prepare(
+        `SELECT project, MAX(seq) AS latest,
+      MAX(json_extract(data,'$.updated')) AS updated,
+      MAX(CASE WHEN kind='project' THEN json_extract(data,'$.goal') END) AS goal,
+      MAX(CASE WHEN kind='progress' THEN json_extract(data,'$.progress') END) AS progress,
+      MAX(CASE WHEN kind='progress' THEN json_extract(data,'$.detail') END) AS overview,
+      SUM(CASE WHEN kind='task' AND json_extract(data,'$.status')='done' THEN 1 ELSE 0 END) AS done,
+      SUM(kind='agent') AS agents,SUM(kind='task') AS tasks
+      FROM records GROUP BY project ORDER BY latest DESC`,
+      )
+      .all()
+  function overview() {
+    return list().map((p) => {
+      if (workers) p.release = workers.profile(p.project).version
+      if (p.progress === 100) {
+        const active = board(p.project)
+        if (active.progress?.progress !== 100)
+          return { ...p, progress: null, overview: active.progress?.detail }
+      }
+      return p
+    })
+  }
+  function board(project, after = 0) {
+    const result = {
+      project,
+      agents: [],
+      tasks: [],
+      cards: [],
+      entries: [],
+      events: [],
+    }
+    for (const row of db
+      .prepare(
+        `SELECT seq,kind,CASE WHEN kind='entry' THEN json_remove(data,'$.content') ELSE data END AS data FROM records WHERE project=? AND kind NOT IN ('message','review')
+        UNION ALL SELECT * FROM (SELECT seq,kind,data FROM records WHERE project=? AND kind IN ('message','review') AND seq>? ORDER BY seq DESC LIMIT 100) ORDER BY seq DESC`,
+      )
+      .iterate(project, project, after)) {
+      const item = JSON.parse(row.data)
+      if (row.kind === 'project') result.goal = item.goal
+      else if (row.kind === 'progress') result.progress = item
+      else if (['message', 'review'].includes(row.kind)) {
+        if (row.seq > after && result.events.length < 100)
+          result.events.push({ ...item, kind: row.kind, seq: row.seq })
+      } else if (row.kind === 'entry') {
+        delete item.content
+        result.entries.push(item)
+      } else result[row.kind + 's'].push(item)
+    }
+    if (workers) {
+      const profile = workers.profile(project)
+      result.release = profile.version
+      result.gitEnabled = profile.git
+      for (const agent of result.agents)
+        agent.wake = workers.status(project, agent.id)
+    }
+    result.version = team.version(project)
+    registry.enrich(result)
+    testing.enrich(result)
+    return policy.enrich(
+      manager.enrich(conversations.enrich(team.enrich(result))),
+    )
+  }
+  function run(key, args) {
+    if (!Object.hasOwn(actions, key)) throw Error('Unknown command')
+    const input = actions[key].inputSchema.parse(args)
+    if (key === 'projects') return overview()
+    if (key === 'start_here' && !input.project)
+      return {
+        projects: overview(),
+        instructions,
+        next: 'Select a project and call join_team with your own ID and display name. Use create_project for a new project.',
+      }
+    const { project, ...data } = input
+    const kind = tools[key][2]
+    let keyId = data.id ?? ''
+    if (kind === 'entry' || key === 'read')
+      keyId = JSON.stringify([data.category, data.path])
+    const existing = project && get(project, 'project', '')
+    if (
+      !existing &&
+      key !== 'create_project' &&
+      !(
+        project === undefined &&
+        ['settings', 'configure', 'identity'].includes(key)
+      )
+    )
+      throw Error('Unknown project')
+    if (key.startsWith('git_')) {
+      const local = workers?.profile(project)
+      if (!local?.git || !local.cwd)
+        throw Error('Enable Git and select the repository in Project settings.')
+      const members = board(project).members
+      const result = git.handle(key, project, data, local.cwd, members)
+      if (
+        key === 'git_open' ||
+        (key === 'git_review' && data.decision === 'request')
+      ) {
+        const reviewer = ['reviewer', 'manager']
+          .map((role) =>
+            members.find((m) => m.role === role && m.agent !== data.agent),
+          )
+          .find(Boolean)
+        if (reviewer)
+          wake = {
+            key: 'review',
+            project,
+            from: data.agent,
+            to: reviewer.agent,
+            task: 'git:' + result.id,
+          }
+      }
+      return result
+    }
+    if (key === 'board') return board(project, data.after)
+    if (key === 'read')
+      return get(project, 'entry', keyId) ?? { error: 'No such entry' }
+    if (key === 'create_project' && existing) return { project, ...existing }
+    const updated = Date.now()
+    function put(type, id, value) {
+      db.prepare(
+        'INSERT OR REPLACE INTO records(project,kind,id,data) VALUES(?,?,?,?)',
+      ).run(project, type, id, JSON.stringify({ ...value, updated }))
+      if (type === 'message' && value.from === 'human')
+        wake = {
+          key: 'message',
+          project,
+          from: value.from,
+          to: value.to,
+          mentions: value.mentions,
+          seq: db.prepare('SELECT last_insert_rowid() AS seq').get().seq,
+        }
+      if (type === 'review' && value.decision === 'request')
+        wake = {
+          key: 'review',
+          project,
+          from: value.from,
+          to: value.to,
+          task: value.task,
+        }
+    }
+    if (
+      kind === 'agent' &&
+      (['human', 'all'].includes(data.id.toLowerCase()) ||
+        data.id.startsWith('#'))
+    )
+      throw Error('Reserved agent ID')
+    if (key === 'wait_for_work')
+      return {
+        version: team.version(project),
+        changed: data.version !== team.version(project),
+      }
+    const routed = manager.handle(key, project, data, get, put, board)
+    if (routed !== undefined) {
+      if (key === 'triage' && routed.task)
+        wake = { key: 'task', project, to: data.owner, task: routed.task }
+      if (key === 'join_team')
+        routed.inbox = run('inbox', { project, agent: data.agent })
+      return routed
+    }
+    if (key.startsWith('skill_')) {
+      if (
+        !team.settings(project).effective.skills &&
+        ![
+          'skill_admin_read',
+          'skill_reset',
+          'skill_admin_share',
+          'skill_use',
+        ].includes(key)
+      )
+        throw Error('Skills disabled in settings')
+      return registry.handle(key, project, data)
+    }
+    const extra = team.handle(key, project, data, kind, get, put)
+    if (key === 'inbox') {
+      const result = conversations.enrich({
+        project,
+        ...extra,
+        version: team.version(project),
+      })
+      result.settings = team.settings(project).effective
+      result.hires = manager
+        .hires(project)
+        .filter((h) => [h.supervisor, h.requester].includes(data.agent))
+      result.requests = manager.requests(project)
+      return result
+    }
+    if (key === 'steer') wake = { key, project, to: data.to }
+    if (key === 'configure') policy.reroute(project)
+    if (extra !== undefined) return extra
+    if (['save_suite', 'read_suite', 'test_results'].includes(key)) {
+      const config = team.settings(project).effective
+      if (!config.tests && key !== 'read_suite')
+        throw Error('Tests disabled in settings')
+      return testing.handle(key, project, data, get, put, config)
+    }
+    const chatResult = conversations.handle(key, project, data)
+    if (chatResult !== undefined) return chatResult
+    if (kind === 'progress' && data.progress === 100) {
+      const b = board(project)
+      if (
+        b.requests.length ||
+        b.hires.some((h) => ['approved', 'pending'].includes(h.status)) ||
+        b.tasks.some((t) => t.status !== 'done') ||
+        b.directives.some((d) => d.status === 'pending')
+      )
+        throw Error(
+          'Unresolved work. Call start_here to check human requests, tasks, hiring and steering before closing.',
+        )
+    }
+    if (kind === 'progress') {
+      if (!Object.keys(data).length) throw Error('Supply progress or detail')
+      put(kind, keyId, { ...get(project, kind, keyId), ...data })
+      return { project, updated }
+    }
+    if (data.images) {
+      for (const path of data.images)
+        if (!raster(get(project, 'entry', JSON.stringify(['file', path]))))
+          throw Error(
+            'Save a PNG, JPEG, GIF or WebP file with base64 encoding before attaching: ' +
+              path,
+          )
+    }
+    if (kind === 'entry') {
+      if (data.content.length > 200000 && !raster(data))
+        throw Error('Only raster images may exceed 200,000 characters')
+      const revision = get(project, kind, keyId)?.revision ?? 0
+      if (data.revision !== undefined && data.revision !== revision)
+        throw Error('Revision changed. Read again.')
+      data.revision = revision + 1
+    }
+    if (kind === 'message' || kind === 'review') keyId = null
+    if (kind === 'review') {
+      const task = get(project, 'task', data.task)
+      if (!task) throw Error('Unknown task')
+      if (data.decision === 'request') policy.request(project, task, data)
+      else if (
+        task.review !== 'request' ||
+        task.reviewer !== data.from ||
+        data.to !== task.owner
+      )
+        throw Error('No pending request for this reviewer and owner')
+      task.review = data.decision
+      task.status = data.decision === 'changes' ? 'active' : 'review'
+      put('task', data.task, task)
+      put('review', null, data)
+      return {
+        project,
+        updated,
+        reviewer: task.reviewer,
+        decision: data.decision,
+      }
+    }
+    if (kind === 'task') {
+      const old = get(project, kind, keyId)
+      if (
+        ['todo', 'active'].includes(data.status) &&
+        (!old || old.owner !== data.owner || old.status === 'done')
+      )
+        wake = { key: 'task', project, to: data.owner, task: data.id }
+      const config = team.settings(project).effective
+      if (
+        data.status === 'done' &&
+        old?.status !== 'done' &&
+        config.reviewFrequency === 'always' &&
+        old?.review !== 'approve'
+      )
+        throw Error(
+          'Review required. Submit review with decision request and to auto.',
+        )
+      if (data.status === 'review' && !old?.review)
+        throw Error('Request review with evidence using the review tool.')
+      if (old?.review === 'request' && data.status !== 'review')
+        throw Error('Review still outstanding')
+      if (old?.review) {
+        if (
+          old.review === 'request' &&
+          (data.title !== old.title ||
+            data.owner !== old.owner ||
+            data.detail !== old.detail)
+        )
+          throw Error('Resolve the pending review before changing scope')
+        if (data.status === 'done' && old.review !== 'approve')
+          throw Error('Review still outstanding')
+        if (
+          data.title === old.title &&
+          data.owner === old.owner &&
+          data.detail === old.detail
+        ) {
+          data.review =
+            old.review === 'approve' &&
+            ['active', 'blocked', 'todo'].includes(data.status)
+              ? 'changes'
+              : old.review
+          data.reviewer = old.reviewer
+          data.reviewMode = old.reviewMode
+        } else if (data.status === 'done')
+          throw Error('Scope changed. Request a new review.')
+        else data.review = 'changes'
+      }
+    }
+    put(kind, keyId, data)
+    return { project, updated, revision: data.revision }
+  }
+  return {
+    workers,
+    list: overview,
+    version: team.version,
+    requests: manager.requests,
+    close: () => db.close(),
+    run(key, args) {
+      db.exec(
+        Object.hasOwn(tools, key) && tools[key][2] === null
+          ? 'BEGIN'
+          : 'BEGIN IMMEDIATE',
+      )
+      wake = null
+      let result
+      try {
+        result = run(key, args)
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+      if (wake && workers) {
+        const event = wake
+        wake = null
+        try {
+          workers.notify(event, () => board(event.project))
+        } catch (error) {
+          console.error('Could not queue local worker:', error.message)
+        }
+      }
+      return result
+    },
+  }
+}
