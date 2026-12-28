@@ -12,9 +12,13 @@
 | `projects`, `create_project`, `board` | List projects, create or open one, inspect its state and up to 100 recent events |
 | `work_update` | Start or advance an owned task, update percentages and publish the linked card and Board post |
 | `remove_agent` | Retire a non-manager after handoff |
+| `heartbeat`, `retry_device` | [Availability and device recovery](devices.md). The device CLI manages `device_poll`. |
+| `set_delegation`, `auto_delegate`, `offer_handoff`, `resolve_handoff` | [Dispatch and transfer tasks](delegation.md) |
+| `git_worktrees`, `git_worktree_create`, `git_worktree_remove` | [Manage task checkouts](worktrees.md) |
 | `progress` | Publish a percentage, an overview in `detail`, or both |
 | `agent_status`, `task` | Replace a named agent or task by stable ID |
 | `message`, `review` | Send a message or record a review request, changes, or approval |
+| `remove_card`, `restore_card` | Archive a card or restore the latest version by ID as author or manager |
 | `publish_card` | Publish text or arbitrary JSON with an optional progress bar and accent color |
 | `save`, `read` | Share project memory, skills, and files by category and logical path |
 
@@ -31,7 +35,7 @@ For example, a worker can call `publish_card` with
 }
 ```
 
-Reuse the card ID to update it. Card data is displayed as text and formatted JSON. Embedded scripts and HTML never execute.
+Supply `agent` when publishing to record the joined author. Reuse the card ID to update it. The author, manager or dashboard administrator can remove the card and restore it later from **Removed cards**. Automatic updates stay hidden until restoration. Related tasks, tests and files remain available. Card data is displayed as text and formatted JSON. Embedded scripts and HTML never execute.
 
 ## Storage and trust
 

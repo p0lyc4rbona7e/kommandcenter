@@ -1,3 +1,6 @@
+import { archiveTools, cardArchive } from './card-archive.js'
+import { devices, deviceTools } from './devices.js'
+import { delegation, delegationTools } from './delegation.js'
 import { checkpoint, guidance } from './checkpoints.js'
 import { releases, releaseTools } from './releases.js'
 import { gitTools, gitService } from './git.js'
@@ -27,6 +30,9 @@ const scope = { project: name }
 const id = { ...scope, id: name }
 const category = z.enum(['memory', 'skill', 'file'])
 const tools = {
+  ...archiveTools({ id, name }),
+  ...deviceTools({ scope, name }),
+  ...delegationTools({ scope, name }),
   ...releaseTools({ scope, name }),
   ...gitTools({ scope, name, body }),
   ...skillTools({ scope, name, body, id }),
@@ -116,9 +122,10 @@ const tools = {
     'review',
   ],
   publish_card: [
-    'Create or replace a themed card. Link agents and tasks by ID. Attach saved image file paths via images. Choose metrics for key/value objects, checklist for booleans, table for arrays of records, code or note for text. Chat layout shows the latest Everyone messages. Reuse the ID to update.',
+    'Create or replace a themed card. Pass agent to record the joined author and allow later removal. Updates to owned cards require the author or manager. Link agents and tasks by ID. Attach saved image file paths via images. Choose metrics for key/value objects, checklist for booleans, table for arrays of records, code or note for text. Chat layout shows the latest Everyone messages. Reuse the ID to update.',
     {
       ...id,
+      agent: name.optional(),
       title: name,
       content: z.json(),
       images: z.array(name).max(6).optional(),
@@ -169,6 +176,10 @@ export function workspace(root, workers) {
     )`)
   let wake
   const team = collaboration(db)
+  const archive = cardArchive(db)
+  const fleet = devices(db, workers)
+  const dispatch = delegation(db)
+  const version = (p) => team.version(p) + fleet.version(p)
   const git = gitService(db)
   const versions = releases(db)
   const registry = skills(db)
@@ -242,14 +253,16 @@ export function workspace(root, workers) {
       for (const agent of result.agents)
         agent.wake = workers.status(project, agent.id)
     }
-    result.version = team.version(project)
+    result.version = version(project)
+    archive.enrich(result)
     registry.enrich(result)
     testing.enrich(result)
-    return policy.enrich(
-      manager.enrich(conversations.enrich(team.enrich(result))),
+    result.presence = fleet.list(project)
+    return dispatch.enrich(
+      policy.enrich(manager.enrich(conversations.enrich(team.enrich(result)))),
     )
   }
-  function run(key, args) {
+  function run(key, args, fromCheckpoint = false) {
     if (!Object.hasOwn(actions, key)) throw Error('Unknown command')
     const input = actions[key].inputSchema.parse(args)
     if (key === 'projects') return overview()
@@ -275,8 +288,24 @@ export function workspace(root, workers) {
       )
     )
       throw Error('Unknown project')
+    const updated = Date.now()
+    if (kind === 'pulse') return fleet.handle(key, project, data)
+    if (kind === 'delegation') {
+      const result = dispatch.handle(key, board(project), data, put)
+      if (
+        result.strategy !== 'git' &&
+        (key === 'offer_handoff' ||
+          (key === 'resolve_handoff' && result.status === 'accepted'))
+      )
+        wake = { key: 'task', project, to: result.to, task: result.task }
+      return result
+    }
+    if (key === 'remove_agent' && fleet.online(project, data.member))
+      throw Error('Disconnect this agent before retirement.')
     if (key === 'work_update') {
-      const result = checkpoint(board(project), data, run)
+      const result = checkpoint(board(project), data, (tool, input) =>
+        run(tool, input, true),
+      )
       wake = null // The caller is already working on this task.
       return result
     }
@@ -289,7 +318,7 @@ export function workspace(root, workers) {
       const local = workers?.profile(project)
       if (!local?.git || !local.cwd)
         throw Error('Enable Git and select the repository in Project settings.')
-      const { members, settings } = board(project)
+      const { members, settings, tasks } = board(project)
       if (
         key === 'git_commit' &&
         settings.commitMode === 'human' &&
@@ -297,7 +326,23 @@ export function workspace(root, workers) {
       )
         throw Error('Only the dashboard user may commit.')
 
-      const result = git.handle(key, project, data, local.cwd, members)
+      if (key === 'git_worktree_remove') {
+        const owner = tasks.find((task) => task.id === data.task)?.owner
+        if (fleet.list(project).some((p) => p.task === data.task && p.job))
+          throw Error(
+            'Confirm the device turn has stopped before removing its checkout.',
+          )
+        if (
+          owner &&
+          ['Queued', 'Waking', 'Working'].includes(
+            workers.status(project, owner)?.state,
+          )
+        )
+          throw Error(
+            'Wait for the local worker to finish before removing its checkout.',
+          )
+      }
+      const result = git.handle(key, project, data, local.cwd, members, tasks)
       if (
         key === 'git_merge' &&
         settings.releaseMode === 'merge' &&
@@ -330,11 +375,19 @@ export function workspace(root, workers) {
       }
       return result
     }
+    if (kind === 'card_visibility')
+      return archive.change(key, project, data, get(project, 'card', data.id))
+    if (kind === 'card')
+      archive.publish(
+        project,
+        data,
+        get(project, 'card', data.id),
+        fromCheckpoint,
+      )
     if (key === 'board') return board(project, data.after)
     if (key === 'read')
       return get(project, 'entry', keyId) ?? { error: 'No such entry' }
     if (key === 'create_project' && existing) return { project, ...existing }
-    const updated = Date.now()
     function put(type, id, value) {
       db.prepare(
         'INSERT OR REPLACE INTO records(project,kind,id,data) VALUES(?,?,?,?)',
@@ -365,11 +418,12 @@ export function workspace(root, workers) {
       throw Error('Reserved agent ID')
     if (key === 'wait_for_work')
       return {
-        version: team.version(project),
-        changed: data.version !== team.version(project),
+        version: version(project),
+        changed: data.version !== version(project),
       }
     const routed = manager.handle(key, project, data, get, put, board)
     if (routed !== undefined) {
+      if (key === 'remove_agent') fleet.forget(project, data.member)
       if (key === 'triage' && routed.task)
         wake = { key: 'task', project, to: data.owner, task: routed.task }
       if (key === 'join_team')
@@ -394,13 +448,14 @@ export function workspace(root, workers) {
       const result = conversations.enrich({
         project,
         ...extra,
-        version: team.version(project),
+        version: version(project),
       })
       result.settings = team.settings(project).effective
       result.hires = manager
         .hires(project)
         .filter((h) => [h.supervisor, h.requester].includes(data.agent))
       result.requests = manager.requests(project)
+      result.handoffs = dispatch.inbox(project, data.agent)
       return result
     }
     if (key === 'steer') wake = { key, project, to: data.to }
@@ -480,6 +535,13 @@ export function workspace(root, workers) {
     }
     if (kind === 'task') {
       const old = get(project, kind, keyId)
+      if (old?.transfer && old.status !== 'done') {
+        if (old.owner !== data.owner)
+          throw Error(
+            'Use offer_handoff to transfer this assignment with its evidence.',
+          )
+        data.transfer = old.transfer
+      }
       if (
         ['todo', 'active'].includes(data.status) &&
         (!old || old.owner !== data.owner || old.status === 'done')
@@ -533,7 +595,7 @@ export function workspace(root, workers) {
   return {
     workers,
     list: overview,
-    version: team.version,
+    version,
     requests: manager.requests,
     guidance: (project, agent) => guidance(board(project), agent),
     close: () => db.close(),
@@ -544,23 +606,27 @@ export function workspace(root, workers) {
           : 'BEGIN IMMEDIATE',
       )
       wake = null
-      let result
+      let result,
+        assignments = []
       try {
         result = run(key, args)
+        const p = args.project?.trim()
+        if (p) assignments = dispatch.after(key, p, board)
+        if (['auto_delegate', 'set_delegation'].includes(key))
+          result.assignments = assignments
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')
         throw error
       }
-      if (wake && workers) {
-        const event = wake
-        wake = null
-        try {
-          workers.notify(event, () => board(event.project))
-        } catch (error) {
-          console.error('Could not queue local worker:', error.message)
+      if (workers)
+        for (const event of [...(wake ? [wake] : []), ...assignments]) {
+          try {
+            workers.notify(event, () => board(event.project))
+          } catch (error) {
+            console.error('Could not queue local worker:', error.message)
+          }
         }
-      }
       return result
     },
   }

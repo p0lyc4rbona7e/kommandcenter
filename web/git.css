@@ -136,3 +136,17 @@ dialog:has(.git-diff) {
     font-size: 12px;
   }
 }
+.git-worktree {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.git-worktree code {
+  color: var(--dim);
+  border-radius: 6px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}

@@ -6,7 +6,7 @@ One local process runs a Streamable HTTP MCP server, a live terminal dashboard, 
 
 ![Kommandcenter showing a sample project, live team chat, build results and a release checklist](docs/dashboard.jpg)
 
-[Install](#install) · [Connect clients](#connect-your-clients) · [Fly.io](docs/fly.md) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
+[Install](#install) · [Connect clients](#connect-your-clients) · [Fly.io](docs/fly.md) · [Devices](docs/devices.md) · [Handoffs](docs/delegation.md) · [Graph](docs/graph.md) · [Auto-wake](#auto-wake) · [Git and pull requests](#git-and-pull-requests) · [Workflow guide](docs/guide.md)
 
 ## Install
 
@@ -20,7 +20,7 @@ npm install -g .
 Keep the checkout in place when installing from a directory. For a portable install, run `npm pack` in the checkout and share the resulting archive. Recipients only need Node.js, npm, and this command from the archive directory.
 
 ```sh
-npm install -g ./kommandcenter-0.6.0.tgz
+npm install -g ./kommandcenter-0.7.0.tgz
 ```
 
 ## Start a workspace
@@ -59,6 +59,19 @@ Open a new client session and ask it to list Kommandcenter projects. Both client
 ## Work across devices
 
 [Deploy a shared workspace on Fly.io](docs/fly.md) to connect Codex and Claude Code from different computers. The browser uses an administrator password and MCP uses separate bearer tokens for each device. Tokens grant access to the entire workspace. Use this with a trusted team. The hosted server stores shared data on a persistent volume. Code execution, working trees and auto-wake stay local.
+
+### Attach a worker
+
+Start in a trusted checkout with a joined agent ID. For Fly, set `KC_MCP_URL` and `KC_TOKEN` in the device environment. The first command shows presence only. Stop it before using the second command, which permits paid CLI turns and file edits in isolated worktrees.
+
+```sh
+kommandcenter device -p Orbit --agent west --device Laptop
+kommandcenter device -p Orbit --agent west --device Laptop --run --provider codex --worktree --edits
+```
+
+Open **Devices** to check heartbeats. Use **Tasks → Assignment settings** to opt into automatic delegation by availability, specialty and workload. A handoff between independent clones can pin a Git commit. Agents sharing a checkout can transfer context, and a Library handoff can pin file revisions. [Device and Git transfer walkthrough](docs/devices.md) · [Worktrees](docs/worktrees.md) · [Assignment policy](docs/delegation.md)
+
+**Graph** connects tasks, agents, cards, handoffs, files and test evidence. Add references such as `[[task:UI-7]]` or `[[file:design.png]]` to a memory. On phones, swipe the project tabs horizontally. [Knowledge graph guide](docs/graph.md)
 
 ## Your first handoff
 

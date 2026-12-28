@@ -66,6 +66,8 @@ On the first device, ask the manager to create a project, join it and assign a t
 
 The Node test reporter also accepts `KC_MCP_URL=https://YOUR-APP.fly.dev/mcp` and `KC_TOKEN` alongside [the usual suite variables](guide.md#live-test-reports). Set the URL only for a trusted server.
 
+To run assigned work on a machine, start an [outbound device runner](devices.md) in its checkout. Each runner needs a distinct joined ID. Set up your own Git remotes on each computer before transferring code.
+
 ## Operations and limits
 
 - Revoke a device by removing its token from the list, importing the updated secrets and redeploying. Removing an agent from Team retires its ID. It does not revoke a device token.

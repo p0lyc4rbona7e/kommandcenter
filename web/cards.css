@@ -344,3 +344,24 @@
 .kc-drop {
   outline: 2px solid var(--orange);
 }
+.kc-archive {
+  margin-block: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.kc-archive summary {
+  color: var(--dim);
+  cursor: pointer;
+}
+.kc-archive .row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.kc-head .kc-remove:hover {
+  color: #e46e59;
+  border-color: currentColor;
+}

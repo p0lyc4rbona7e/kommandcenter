@@ -22,11 +22,11 @@ function makeServer(store, selected, hosted) {
           .join('\n')
       : instructions) +
     (hosted
-      ? '\nHosted workspace: work on your own device. Coordinate branch names and commit IDs in chat. Use save with revisions for shared files. No server checkout or auto-wake is available.'
+      ? '\nHosted workspace: work on your own device. Coordinate branch names and commit IDs in chat. Use save with revisions for shared files. Use heartbeat and handoffs. Only explicitly attached device runners can launch turns. No hosted checkout is available.'
       : '') +
     (selected ? '\nLaunch project: ' + JSON.stringify(selected) : '')
   const server = new McpServer(
-    { name: 'kommandcenter', version: '0.6.0' },
+    { name: 'kommandcenter', version: '0.7.0' },
     { instructions: guide },
   )
   for (const [key, config] of Object.entries(actions)) {
@@ -192,6 +192,15 @@ export function appFor(store, selected, access) {
           return res.json(store.workers.settings(project))
         if (req.headers.origin !== 'http://' + req.headers.host)
           return res.sendStatus(403)
+        if (project && values?.agents?.length) {
+          const online = store
+            .run('board', { project })
+            .presence.filter((p) => p.online && p.mode !== 'interactive')
+          if (values.agents.some((a) => online.some((p) => p.agent === a.id)))
+            throw Error(
+              'Disconnect the device runner before enabling local auto-wake.',
+            )
+        }
         return res.json(
           store.workers.configure(
             project,

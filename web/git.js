@@ -75,6 +75,33 @@ function pullCard(b, p, i, status) {
  ${ready ? button('merge-' + i, 'Merge', { primary: true, disabled: !!blocked }) : ''}</div>
  ${ready && blocked ? '<p>' + esc(blocked) + '</p>' : ''}</article>`
 }
+function availableTasks(b, s) {
+  return (b.tasks ?? []).filter(
+    (t) =>
+      t.status !== 'done' &&
+      b.members?.some((m) => m.agent === t.owner) &&
+      !s.worktrees.some((w) => w.task === t.id),
+  )
+}
+function worktrees(b, s) {
+  if (!s.worktrees) return ''
+  const rows = s.worktrees.map((item, i) => {
+    if (item.unavailable)
+      return (
+        '<p class="git-warning">Checkout locked or changed. Inspect manually · ' +
+        esc(item.path) +
+        '</p>'
+      )
+    const task = b.tasks?.find((t) => t.id === item.task)
+    return `<div class="git-worktree">
+      <div class="row"><b>${esc(item.task)} · ${esc(task?.title ?? 'Previous task')}</b><span>${person(b, item.agent)}</span></div>
+      <div class="git-actions">${branch(item.branch)}${hash(item.head)}</div>
+      <code>${esc(item.path)}</code>
+      <div class="git-actions">${button('inspect-' + i, 'Inspect files')}${button('remove-' + i, 'Remove checkout', { disabled: task?.status !== 'done' })}</div></div>`
+  })
+  return `<article><div class="row"><h3>Task worktrees</h3>${button('isolate', '＋ New worktree', { disabled: !s.head || !availableTasks(b, s).length })}</div>
+   <p>Give an assigned task its own branch and checkout. Finish the task before removing a clean checkout.</p>${rows.join('')}</article>`
+}
 function page(b, s) {
   const dirty = !!s.changes.length
   const open = [],
@@ -89,6 +116,7 @@ function page(b, s) {
  <div class="git-actions"><small>LOCAL BRANCHES</small>${s.branches.map(branch).join('') || '<small>No commits yet</small>'}</div>
  <p>${dirty ? 'Commit or clear working tree changes before switching branches. ' : ''}All actions stay in this local repository.</p>
  </article>
+ ${worktrees(b, s)}
  <div class="git-columns">
  <div class="stack"><div class="row"><h3>Working tree</h3>${button('commit', 'Commit files', { primary: dirty, disabled: !dirty })}</div>
  <article>${dirty ? '<small>' + count(s.changes.length, 'changed file') + '</small><div class="git-list">' + s.changes.map(change).join('') + '</div>' : '<strong class="git-clean">✓ Working tree clean</strong><p>No local changes to commit.</p>'}</article></div>
@@ -228,6 +256,72 @@ export async function gitAction(action, ctx) {
       busy = false
     }
   }
+  if (key === 'isolate') {
+    const tasks = availableTasks(state.board, s)
+    return modal(
+      'New task worktree',
+      '<label>Assigned task<select required name="task">' +
+        tasks
+          .map(
+            (t) =>
+              '<option value="' +
+              esc(t.id) +
+              '">' +
+              esc(t.id) +
+              ' · ' +
+              esc(t.title) +
+              ' · ' +
+              person(state.board, t.owner) +
+              (t.transfer?.commit
+                ? ' · ' + esc(t.transfer.commit.slice(0, 12))
+                : '') +
+              '</option>',
+          )
+          .join('') +
+        '</select></label>' +
+        '<p>Create a separate checkout from the task’s exact handoff commit when provided. That commit must already exist locally. Other tasks start at HEAD ' +
+        hash(s.head) +
+        '. Uncommitted changes stay here.</p>',
+      (d) => mutate('git_worktree_create', d),
+      'Create checkout',
+    )
+  }
+  const item = s.worktrees?.[index]
+  if (key === 'remove' && item && !item.unavailable) {
+    return modal(
+      'Remove task checkout?',
+      '<code>' +
+        esc(item.path) +
+        '</code><p>Confirm the agent has stopped. This removes the clean working directory and keeps branch ' +
+        branch(item.branch) +
+        ' and its commits. Files with local changes, including ignored files, block removal.</p>',
+      () => mutate('git_worktree_remove', { task: item.task, head: item.head }),
+      'Remove checkout',
+    )
+  }
+  if (key === 'inspect' && item && !item.unavailable) {
+    try {
+      const status = await api('git_status', {
+        project,
+        agent: 'human',
+        task: item.task,
+      })
+      if (current !== state) return
+      if (status.changes.length) return commitDialog(status, item)
+      return modal(
+        item.task + ' · Working tree',
+        branch(status.branch) +
+          '<code>' +
+          esc(item.path) +
+          '</code><div class="git-list">' +
+          (status.changes.map(change).join('') ||
+            '<p>No visible changes. Cleanup also checks ignored files.</p>') +
+          '</div>',
+      )
+    } catch (e) {
+      return modal('Checkout unavailable', '<p>' + esc(e.message) + '</p>')
+    }
+  }
   if (key === 'switch' || key === 'new') {
     const create = key === 'new'
     const fields = create
@@ -250,8 +344,9 @@ export async function gitAction(action, ctx) {
       create ? 'Create and switch' : 'Switch branch',
     )
   }
-  if (key === 'commit') {
-    const choices = s.changes
+  if (key === 'commit') return commitDialog(s)
+  function commitDialog(checkout, worktree) {
+    const choices = checkout.changes
       .map(
         (file, i) =>
           `<label><input type="checkbox" name="path${i}">${change(file)}</label>`,
@@ -259,16 +354,20 @@ export async function gitAction(action, ctx) {
       .join('')
     return modal(
       'Commit selected files',
-      `<p>Select files to commit on ${branch(s.branch)}.</p><fieldset class="git-pick"><legend>Changed files</legend>${choices}</fieldset><label>Commit message<textarea name="message" required maxlength="2000"></textarea></label>`,
+      `<p>Select files to commit on ${branch(checkout.branch)}.${worktree ? '<code>' + esc(worktree.path) + '</code>' : ''}</p><fieldset class="git-pick"><legend>Changed files</legend>${choices}</fieldset><label>Commit message<textarea name="message" required maxlength="2000"></textarea></label>`,
       (d) => {
-        const paths = s.changes
+        const paths = checkout.changes
           .filter((_, i) => d['path' + i])
           .map((f) => f.path)
         if (paths.length > 100)
           throw Error('Select at most 100 changed files per commit.')
         if (!paths.length) throw Error('Choose at least one file.')
         if (!d.message.trim()) throw Error('Enter a commit message.')
-        return mutate('git_commit', { paths, message: d.message.trim() })
+        return mutate('git_commit', {
+          paths,
+          message: d.message.trim(),
+          task: worktree?.task,
+        })
       },
       'Commit selected files',
     )

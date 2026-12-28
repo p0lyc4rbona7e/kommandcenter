@@ -1,0 +1,35 @@
+.device {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.device strong {
+  font-size: 12px;
+  color: var(--green);
+}
+.device.away strong {
+  color: var(--dim);
+}
+.device.busy strong,
+.device code {
+  color: var(--orange);
+}
+.device .row {
+  flex-wrap: wrap;
+}
+.device .row:last-child {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.device .device-job {
+  border-left: 2px solid var(--orange);
+  padding-left: 12px;
+  margin: 8px 0;
+}
+.device p,
+.device h3 {
+  margin: 0;
+}

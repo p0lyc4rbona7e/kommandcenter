@@ -1,0 +1,242 @@
+/* Keep project tabs in one scrollable strip and respect device text zoom. */
+@media (max-width: 900px) {
+  main nav,
+  .chat-open main nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    gap: 16px;
+    padding: 2px 2px 8px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  main nav > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  main nav button {
+    min-height: 40px;
+  }
+  main nav h2 {
+    margin-right: auto;
+  }
+  main nav .active {
+    scroll-margin-inline: 30px;
+  }
+  main nav:has(h2) {
+    gap: 8px;
+  }
+  .stack,
+  .grid,
+  .row > *,
+  .team-chat,
+  .team-log,
+  .team-chat .team-scroll,
+  dialog form,
+  dialog section {
+    min-width: 0;
+  }
+  #view,
+  .row,
+  dialog form,
+  .team-line {
+    overflow-wrap: anywhere;
+  }
+  .stack,
+  .grid {
+    gap: 12px;
+  }
+  .filters,
+  .kc-tools {
+    flex-wrap: wrap;
+  }
+  code,
+  pre.data,
+  .lib-preview {
+    max-width: 100%;
+  }
+  dialog {
+    max-height: 90dvh;
+    padding: 18px;
+    overscroll-behavior: contain;
+  }
+  dialog:has(.zoom) {
+    padding: 4px;
+  }
+  dialog h2 {
+    padding-right: 38px;
+  }
+  #project-panel input,
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select,
+  .wake-panel select,
+  .wake-agent input:not([type='checkbox']),
+  .wake-panel input:not([type='checkbox']) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #project-banner {
+    font-size: 13px;
+  }
+  .team-rooms button {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 700px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+  header .wrap {
+    gap: 6px;
+  }
+  .in-project header .wrap {
+    padding-left: 39px;
+  }
+  .hero {
+    margin: 12px 0 14px;
+  }
+  .intro,
+  .compact .intro {
+    padding: 18px 14px 54px;
+    max-width: 100%;
+  }
+  h1 {
+    font-size: clamp(36px, 10.5vw, 52px);
+    line-height: 1.02;
+  }
+  h1 .release {
+    font-size: 11px;
+    max-width: 95%;
+    margin: 0 6px;
+    white-space: normal;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  h3 {
+    font-size: 18px;
+  }
+  article,
+  .empty {
+    padding: 15px;
+  }
+  .project {
+    padding: 18px;
+  }
+  .project canvas[data-landscape] {
+    width: calc(100% + 36px);
+    margin: -18px -18px 0;
+  }
+  .row {
+    gap: 7px;
+  }
+  .row button,
+  .stack button,
+  dialog button {
+    min-height: 38px;
+  }
+  .team-reactions button {
+    min-height: 32px;
+  }
+  .team-log .team-compose {
+    padding: 7px;
+  }
+  .team-chat .team-rooms {
+    max-height: 58px;
+  }
+  .team-chat .team-log {
+    min-height: 0;
+    padding: 9px;
+  }
+  .chat-open main {
+    padding-top: 6px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    min-height: 540px;
+  }
+  .chat-open main nav {
+    margin-bottom: 8px;
+  }
+  .team-compose .team-picker {
+    max-height: 110px;
+    overflow: auto;
+  }
+  .team-visibility {
+    display: none;
+  }
+  .team-log .team-scroll {
+    min-height: 72px;
+  }
+  #knowledge .kg-toolbar select,
+  #knowledge .kg-toolbar input {
+    padding: 9px 6px;
+  }
+  .kc-card,
+  .lib-row {
+    min-width: 0;
+  }
+  .attachments,
+  .team-controls {
+    flex-wrap: wrap;
+  }
+  .setting {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .in-project #face {
+    display: none;
+  }
+  .in-project .brand {
+    font-size: clamp(17px, 5.4vw, 22px);
+  }
+  #general,
+  #connect {
+    min-height: 36px;
+  }
+  #connect {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #general {
+    min-width: 30px;
+    padding: 4px;
+  }
+  .brand {
+    white-space: nowrap;
+  }
+  .team-chat .team-reactions {
+    gap: 2px;
+  }
+  .team-chat .team-reactions button {
+    padding-inline: 4px;
+  }
+  .team-chat .team-tools {
+    gap: 6px;
+  }
+  .team-tools .primary {
+    margin-left: auto;
+  }
+  dialog .row label {
+    width: 100%;
+  }
+  .grid,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 350px) {
+  #face,
+  #status {
+    display: none;
+  }
+  #general {
+    margin-left: auto;
+  }
+  .in-project .brand {
+    font-size: 16px;
+  }
+}

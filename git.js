@@ -1,3 +1,4 @@
+import { worktreeTools, manageWorktree, taskCheckout } from './worktrees.js'
 import { spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
@@ -9,9 +10,10 @@ export function gitTools({ scope, name }) {
   const sha = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
   const text = z.string().trim().min(1).max(4000)
   return {
+    ...worktreeTools({ scope, name }),
     git_status: [
-      'Inspect local branches, changed files and project pull requests.',
-      scope,
+      'Inspect local branches, changed files, worktrees and project pull requests. Supply agent and task to inspect a managed checkout.',
+      { ...scope, agent: name.optional(), task: name.optional() },
       null,
     ],
     git_branch: [
@@ -20,9 +22,10 @@ export function gitTools({ scope, name }) {
       'git',
     ],
     git_commit: [
-      'Check settings.commitMode first. Commit only verified, related files. Use feat:, fix:, or feat!: for breaking changes. Use exact relative paths from git_status.',
+      'Check settings.commitMode first. Commit only verified, related files. Use feat:, fix:, or feat!: for breaking changes. Use exact relative paths from git_status. Supply task for its managed checkout.',
       {
         ...actor,
+        task: name.optional(),
         paths: z.array(z.string().min(1).max(1024)).min(1).max(100),
         message: text,
       },
@@ -84,6 +87,7 @@ export function repository(directory) {
     GIT_TERMINAL_PROMPT: '0',
     GIT_ALLOW_PROTOCOL: '',
     GIT_NO_LAZY_FETCH: '1',
+    GIT_NO_REPLACE_OBJECTS: '1',
     GIT_OPTIONAL_LOCKS: '0',
     LC_ALL: 'C',
   })
@@ -186,13 +190,34 @@ export function gitService(db) {
       return 'unavailable'
     }
   }
-  function handle(key, project, data, cwd, members) {
+  function handle(key, project, data, cwd, members, tasks = []) {
     if (!key.startsWith('git_')) return
     const { agent } = data
     const role =
       agent === 'human'
         ? 'manager'
         : members.find((m) => m.agent === agent)?.role
+    if (key.startsWith('git_worktree'))
+      return manageWorktree(key, cwd, project, data, role, members, tasks)
+    const primary = cwd
+    if (data.task) {
+      const task = tasks.find((t) => t.id === data.task)
+      const item = taskCheckout(
+        cwd,
+        project,
+        data.task,
+        agent,
+        role,
+        task?.transfer?.commit,
+      )
+      if (
+        !role ||
+        (role !== 'manager' &&
+          !tasks.some((t) => t.id === data.task && t.owner === agent))
+      )
+        throw Error('Task owner changed.')
+      cwd = item.path
+    }
     if (!['git_status', 'git_diff'].includes(key) && !role)
       throw Error('Join the team first.')
     const { repo, git, run, refs, changes, branch } = repository(cwd)
@@ -221,6 +246,15 @@ export function gitService(db) {
       const current = branch()
       return {
         branch: current,
+        ...manageWorktree(
+          'git_worktrees',
+          primary,
+          project,
+          {},
+          role,
+          members,
+          tasks,
+        ),
         head:
           heads.get(current) ??
           run(['rev-parse', '--verify', 'HEAD'], { optional: true })?.trim() ??

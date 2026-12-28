@@ -139,6 +139,7 @@ export function checkpoint(b, d, run) {
   if (b.settings.cards)
     call('publish_card', {
       id,
+      agent,
       title,
       agents: [agent],
       tasks: [task],

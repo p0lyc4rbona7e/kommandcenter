@@ -1,3 +1,5 @@
+import { deviceView, deviceAction } from './devices.js'
+import { delegationView, delegationAction } from './delegation.js'
 import { versionsView, versionAction } from './versions.js'
 import { gitView, gitAction } from './git.js'
 import { switcher, reveal } from './sidebar.js'
@@ -5,6 +7,7 @@ import { hiringView, hiringAction } from './hiring.js'
 import { skillsView, skillsAction } from './skills.js'
 import { testsView, testsAction } from './tests.js'
 import { cardsView, cardsAction } from './cards.js'
+import { graphView, graphFocus, graphAction } from './graph.js'
 import { memories } from './memories.js'
 import {
   stopReading,
@@ -47,6 +50,7 @@ let project,
   board,
   last,
   serial = 0
+let lastDeviceRead = 0
 let version,
   taskFilter = 'all'
 const setLandscape = landscape($('canvas'), $('#shuffle'))
@@ -131,6 +135,7 @@ function ownerPicker(
   return `<label>${label}<select name="${key}">${[...ids].map((id) => `<option value="${esc(id)}">${esc(display(b, id))}</option>`).join('')}</select></label>`
 }
 function render(b) {
+  const graphCursor = tab === 'Graph' ? graphFocus() : null
   stopReading()
   $('#crumb').textContent = '← ALL PROJECTS'
   $('h1').textContent = project
@@ -153,6 +158,8 @@ function render(b) {
     'Overview',
     'Tasks',
     !legacy && 'Team',
+    b.presence && 'Devices',
+    !legacy && 'Graph',
     b.settings.chat && 'Chat',
     b.settings.posts && 'Board',
     b.settings.library && !legacy && 'Memories',
@@ -187,6 +194,7 @@ function render(b) {
       t,
       i,
     ) => `<article class="task ${t.status}">${row(small(t.id + ' · ' + t.status), text(display(b, t.owner)))}${title(t.title)}${text(t.detail)}${meter(t.progress)}
+ ${t.transfer ? row(small(t.transfer.strategy === 'git' ? t.transfer.branch + ' · ' + t.transfer.commit.slice(0, 10) : t.transfer.strategy === 'library' ? 'Library · ' + t.transfer.manifest.length + ' items' : 'Shared checkout'), button('delegate-history', 'Handoffs')) : ''}
  ${t.review ? text({ request: 'In review', approve: 'Approved', changes: 'Changes requested' }[t.review] + (t.reviewer ? ' · ' + display(b, t.reviewer) : '')) : ''}
  ${row(button('edit-' + i, 'Edit task'), t.review === 'request' && t.reviewer !== 'human' ? text('Awaiting ' + display(b, t.reviewer)) : button('review-' + i, t.review === 'request' ? 'Respond to review' : 'Request review'))}</article>`,
   )
@@ -259,7 +267,9 @@ function render(b) {
     '<div class="stack">' +
     {
       Overview: overview,
+      Devices: tab === 'Devices' ? deviceView(b) : '',
       Tasks:
+        (tab === 'Tasks' ? delegationView(b) : '') +
         pending +
         filterBar +
         (filtered.length
@@ -268,6 +278,7 @@ function render(b) {
       Activity:
         events.join('') ||
         empty('No activity', 'Messages and reviews appear here.'),
+      Graph: '<section class="stack" id="knowledge"></section>',
       Memories: '<section id="memories" class="stack"></section>',
       Versions: tab === 'Versions' ? versionsView(b, api) : '',
       Git: tab === 'Git' ? gitView(b, { api, refresh }) : '',
@@ -283,13 +294,15 @@ function render(b) {
         : {}),
     }[tab] +
     '</div>'
+  if (tab === 'Graph') graphView(b, api, graphCursor)
   if (tab === 'Memories') memories({ board: b, project, api })
 }
 async function refresh() {
   const request = ++serial
   try {
+    const renew = tab === 'Devices' && Date.now() - lastDeviceRead >= 15000
     const response = project
-      ? await api('board', { project }, true)
+      ? await api('board', { project }, true, renew ? null : version)
       : await api('projects', {}, true)
     if (request !== serial) return
     $('#status').textContent = 'Online'
@@ -297,7 +310,8 @@ async function refresh() {
     const { data, revision } = response
     version = revision
     const key = revision || JSON.stringify([tab, data])
-    if (last === key) return
+    if (last === key && !renew) return
+    if (tab === 'Devices') lastDeviceRead = Date.now()
     if (project) {
       board = data
       render(data)
@@ -424,11 +438,14 @@ document.addEventListener('click', async (e) => {
     }
     return
   }
+  if (action.startsWith('device-')) return deviceAction(action, ctx)
+  if (action.startsWith('delegate-')) return delegationAction(action, ctx)
   if (action.startsWith('version-')) return versionAction(action, ctx)
   if (action.startsWith('git-')) return gitAction(action, ctx)
   if (action.startsWith('hire-')) return hiringAction(action, ctx)
   if (action.startsWith('skills-')) return skillsAction(action, ctx)
   if (action.startsWith('tests-')) return testsAction(action, ctx)
+  if (action.startsWith('graph-')) return graphAction(action, ctx)
   if (action.startsWith('cards-')) return cardsAction(action, ctx)
   if (action.startsWith('team-')) return teamAction(action, ctx)
   if (action === 'remember')
@@ -457,11 +474,13 @@ document.addEventListener('click', async (e) => {
       'Overview',
       'Tasks',
       'Team',
+      'Devices',
       'Chat',
       'Board',
       'Git',
       'Versions',
       'Activity',
+      'Graph',
       'Memories',
       'Library',
       'Tests',

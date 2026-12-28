@@ -6,6 +6,20 @@ import { workspace } from './workspace.js'
 import { appFor } from './server.js'
 import { terminal } from './terminal.js'
 
+if (['device', 'handoff'].includes(process.argv[2])) {
+  const main =
+    process.argv[2] === 'device'
+      ? (await import('./device-cli.js')).deviceMain
+      : (await import('./handoff-cli.js')).handoffMain
+  try {
+    await main(process.argv.slice(3))
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
+  }
+  process.exit(process.exitCode ?? 0)
+}
+
 const { values: opts } = parseArgs({
   args: process.argv.slice(process.argv[2] === 'mcp' ? 3 : 2),
   options: {
@@ -18,7 +32,7 @@ const { values: opts } = parseArgs({
 })
 if (opts.help) {
   console.log(
-    'kommandcenter [mcp] [-p <project>] [--port 4317] [--no-browser] [--no-tui]\nData is saved in .kommandcenter under the launch directory.',
+    'kommandcenter [mcp] [-p <project>] [--port 4317] [--no-browser] [--no-tui]\nData is saved in .kommandcenter under the launch directory.\nUse kommandcenter device --help to attach a device or kommandcenter handoff --help for Git transfers.',
   )
   process.exit()
 }

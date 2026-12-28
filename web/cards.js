@@ -120,9 +120,10 @@ function paired(cards, filter) {
 }
 function render(card, i, labels, filter, b, pairs) {
   const project = b.project
+  const remove = `<button type="button" class="kc-remove" data-action="cards-remove-${i}" aria-label="Remove ${escape(card.title)}">Remove</button>`
   const moves = `<div class="kc-moves"><span draggable="true" title="Drag to move">⠿ Move</span><button data-move="-1" aria-label="Move ${escape(card.title)} earlier">←</button><button data-move="1" aria-label="Move ${escape(card.title)} later">→</button></div>`
   if (card.layout === 'chat')
-    return `<article class="kc-card ${pairs.has(i) ? 'kc-pair' : ''} ${card.wide ? 'kc-wide' : ''}" data-index="${i}" ${matches(card, filter) ? '' : 'hidden'}>${moves}<div class="kc-head"><h3>${escape(card.title)}</h3><small>Everyone</small><button data-action="cards-edit-${i}">Edit</button></div>${chatPreview(b)}</article>`
+    return `<article class="kc-card ${pairs.has(i) ? 'kc-pair' : ''} ${card.wide ? 'kc-wide' : ''}" data-index="${i}" ${matches(card, filter) ? '' : 'hidden'}>${moves}<div class="kc-head"><h3>${escape(card.title)}</h3><small>Everyone</small><button data-action="cards-edit-${i}">Edit</button>${remove}</div>${chatPreview(b)}</article>`
   const tags = ['agents', 'tasks'].flatMap((key) =>
     (card[key] ?? []).map(
       (id) =>
@@ -130,7 +131,7 @@ function render(card, i, labels, filter, b, pairs) {
     ),
   )
   return `<article class="kc-card ${pairs.has(i) ? 'kc-pair' : ''} ${accents.includes(card.accent) ? card.accent : ''} ${card.wide ? 'kc-wide' : ''}" data-index="${i}" ${matches(card, filter) ? '' : 'hidden'}>${moves}
-   <div class="kc-head"><h3>${escape(card.title)}</h3><button type="button" data-action="cards-edit-${i}" title="Edit ${escape(card.id)}">Edit</button></div>
+   <div class="kc-head"><h3>${escape(card.title)}</h3><button type="button" data-action="cards-edit-${i}" title="Edit ${escape(card.id)}">Edit</button>${remove}</div>
    ${cardBody(card)}${gallery(project, card.images)}
    ${card.progress == null ? '' : `<div class="kc-meter"><progress aria-label="Progress" max="100" value="${escape(card.progress)}"></progress><strong>${escape(card.progress)}%</strong></div>`}
    ${tags.length > 3 ? '<details class="kc-linked"><summary>' + tags.length + ' linked agents and tasks</summary><div class="kc-tags">' + tags.join('') + '</div></details>' : tags.length ? '<div class="kc-tags">' + tags.join('') + '</div>' : ''}
@@ -165,6 +166,9 @@ export function cardsView(b) {
     ${b.cards.length ? dropdown('agents') + dropdown('tasks') + `<div class="kc-switch">${['grid', 'list'].map((mode) => `<button type="button" data-kc-view="${mode}" aria-pressed="${mode === filter.view}">${mode}</button>`).join('')}</div>` : ''}
     ${cards.length > 1 ? '<button type="button" data-arrange aria-pressed="' + !!filter.arranging + '">' + (filter.arranging ? 'Done' : 'Arrange') + '</button>' : ''}
     <button type="button" data-action="cards-new">＋ New card</button></div>
+    ${b.archivedCards?.length ? `<details class="kc-archive"><summary>Removed cards · ${b.archivedCards.length}</summary>
+      ${b.archivedCards.map((card,i)=>`<div class="row"><div><b>${escape(card.title)}</b><p>Removed ${new Date(card.archivedAt).toLocaleString()}</p></div><button type="button" data-action="cards-restore-${i}">Restore</button></div>`).join('')}
+    </details>` : ''}
     <div class="kc-cards" data-arranging="${!!filter.arranging}" data-view="${filter.view}">${cards.map((card, i) => render(card, i, labels, filter, b, pairs)).join('')}</div>
     ${b.cards.length ? `<p id="kc-none" ${count ? 'hidden' : ''}>No cards match these filters.</p>` : ''}
   </section>`
@@ -259,6 +263,23 @@ document.addEventListener('click', ({ target }) => {
 })
 
 export function cardsAction(action, { api, project, board, modal }) {
+  const [, operation, index] = action.split('-')
+  if (operation === 'remove' || operation === 'restore') {
+    const remove = operation === 'remove'
+    const target = remove ? current.cards[index] : board.archivedCards[index]
+    if (!target) return
+    const label = remove ? 'Remove card' : 'Restore card'
+    return modal(
+      label,
+      '<h3>' + escape(target.title) + '</h3><p>' +
+        (remove
+          ? 'This hides the card, including future updates. Linked tasks, reports and files stay intact. You can restore it under Removed cards.'
+          : 'The latest version of this card will reappear on the dashboard.') +
+        '</p>',
+      () => api(remove ? 'remove_card' : 'restore_card', { project, agent: 'human', id: target.id }),
+      label,
+    )
+  }
   const existing = action !== 'cards-new'
   const card = existing
     ? current.cards[Number(action.split('-')[2])]
@@ -314,6 +335,7 @@ export function cardsAction(action, { api, project, board, modal }) {
         [...labels[key].keys()].filter((_, i) => data[key + '-' + i])
       await api('publish_card', {
         project,
+        agent: 'human',
         id: card.id ?? crypto.randomUUID(),
         title: data.title,
         content,
