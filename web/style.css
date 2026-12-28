@@ -925,3 +925,30 @@ h1 .release {
     font-size: 13px;
   }
 }
+.release-meta,
+.release-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.release-meta span {
+  font:
+    12px Space,
+    monospace;
+  color: var(--dim);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.release-preview {
+  border-left: 3px solid var(--orange);
+}
+.release-preview h3,
+#versions summary {
+  color: var(--orange);
+}
+#versions summary {
+  cursor: pointer;
+}

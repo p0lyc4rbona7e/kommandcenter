@@ -1,3 +1,4 @@
+import { versionsView, versionAction } from './versions.js'
 import { gitView, gitAction } from './git.js'
 import { switcher, reveal } from './sidebar.js'
 import { hiringView, hiringAction } from './hiring.js'
@@ -156,6 +157,7 @@ function render(b) {
     b.settings.tests && 'Tests',
     b.settings.skills && 'Skills',
     b.gitEnabled && 'Git',
+    !legacy && 'Versions',
     'Activity',
   ].filter(Boolean)
   if (!tabs.includes(tab)) tab = 'Overview'
@@ -264,6 +266,7 @@ function render(b) {
         events.join('') ||
         empty('No activity', 'Messages and reviews appear here.'),
       Memories: '<section id="memories" class="stack"></section>',
+      Versions: tab === 'Versions' ? versionsView(b, api) : '',
       Git: tab === 'Git' ? gitView(b, { api, refresh }) : '',
       Skills: tab === 'Skills' ? skillsView(b) : '',
       Tests: tab === 'Tests' ? testsView(b) : '',
@@ -415,6 +418,7 @@ document.addEventListener('click', async (e) => {
     }
     return
   }
+  if (action.startsWith('version-')) return versionAction(action, ctx)
   if (action.startsWith('git-')) return gitAction(action, ctx)
   if (action.startsWith('hire-')) return hiringAction(action, ctx)
   if (action.startsWith('skills-')) return skillsAction(action, ctx)
@@ -450,6 +454,7 @@ document.addEventListener('click', async (e) => {
       'Chat',
       'Board',
       'Git',
+      'Versions',
       'Activity',
       'Memories',
       'Library',

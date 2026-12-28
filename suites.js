@@ -24,11 +24,15 @@ export function suiteTools({ name, body, id }) {
       null,
     ],
     test_results: [
-      'Report observed results for an exact suite revision. For live progress send status running, then reuse the returned runId with cumulative results in the same order. Set status finished to close a run. Never invent results.',
+      'Report observed results for an exact suite revision. Set commit to the full Git SHA of the tested clean checkout on the first report to count toward a release. For live progress send status running, then reuse the returned runId with cumulative results in the same order. Set status finished to close a run. Never invent results.',
       {
         ...id,
         agent: name,
         runId: name.optional(),
+        commit: z
+          .string()
+          .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+          .optional(),
         status: z.enum(['running', 'finished']).optional(),
         total: z.number().int().min(0).max(1000).optional(),
         revision: z.number().int().positive(),
@@ -117,6 +121,9 @@ export function suites(db) {
         prior.revision !== revision
       )
         throw Error('This run belongs to another agent or suite revision.')
+      if (data.commit && data.commit !== prior.commit)
+        throw Error('Cannot change the tested commit.')
+      data.commit = prior.commit
       if (prior.status !== 'running') throw Error('Run already finished.')
       if (
         total < prior.total ||

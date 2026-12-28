@@ -1,5 +1,10 @@
+import { releaseOptions } from './releases.js'
 import { z } from 'zod'
 export const defaults = {
+  commitMode: 'verified',
+  releaseMode: 'milestone',
+  releaseBranch: 'main',
+  releaseChecks: 'reported',
   chat: true,
   posts: true,
   steering: true,
@@ -15,11 +20,13 @@ const options = z
     Object.fromEntries(
       Object.keys(defaults).map((k) => [
         k,
-        (k === 'reviewMode'
-          ? z.enum(['optional', 'manager', 'peer', 'self', 'human'])
-          : k === 'reviewFrequency'
-            ? z.enum(['selective', 'always'])
-            : z.boolean()
+        (
+          releaseOptions[k] ??
+          (k === 'reviewMode'
+            ? z.enum(['optional', 'manager', 'peer', 'self', 'human'])
+            : k === 'reviewFrequency'
+              ? z.enum(['selective', 'always'])
+              : z.boolean())
         ).optional(),
       ]),
     ),

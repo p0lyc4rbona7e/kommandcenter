@@ -20,7 +20,7 @@ npm install -g .
 Keep the checkout in place when installing from a directory. For a portable install, run `npm pack` in the checkout and share the resulting archive. Recipients only need Node.js, npm, and this command from the archive directory.
 
 ```sh
-npm install -g ./kommandcenter-0.4.0.tgz
+npm install -g ./kommandcenter-0.5.0.tgz
 ```
 
 ## Start a workspace
@@ -98,6 +98,14 @@ Set **Project settings → Working directory** to the root of an existing truste
 - **Merge** as a manager, reviewer or dashboard user with the target branch checked out and a clean working tree. Moving either branch requires fresh review.
 
 Pull requests live in Kommandcenter. The server does not create hosted GitHub pull requests, push commits or resolve conflicts automatically. [Git workflow and permissions](docs/guide.md#local-git)
+
+## Commits and releases
+
+Open **General settings → Commits and versions** for defaults, or override them in **Project settings**. Agents can commit verified changes individually, group them at handoff or leave committing to you. Enable Git for the project first.
+
+The **Versions** tab previews changes since the last reachable version tag. The manager can publish a verified milestone by default. You can instead choose automatic releases after approved merges, dashboard-only publishing or no releases. Major versions always need your approval.
+
+Each release creates a local Git tag and records a changelog, contributors, related pull requests and linked tests. A release card appears when cards are enabled. [Commit conventions, test requirements and release tools](docs/guide.md#release-workflow)
 
 ## Data and trust
 

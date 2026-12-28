@@ -115,7 +115,12 @@ async function load(state) {
   if (state === current && root) root.innerHTML = content(state)
 }
 function content(state) {
-  if (state.status) return page(state.board, state.status)
+  if (state.status)
+    return (
+      (state.notice
+        ? '<article role="status">' + esc(state.notice) + '</article>'
+        : '') + page(state.board, state.status)
+    )
   if (state.error)
     return `<article><h2>Local Git unavailable</h2><p>${esc(state.error)}</p><p>Choose a local repository root as the project working directory.</p><div>${button('refresh', 'Try again')}</div></article>`
   return '<p role="status">Reading local Git status…</p>'
@@ -212,7 +217,12 @@ export async function gitAction(action, ctx) {
     if (busy) throw Error('An operation is already in progress.')
     busy = true
     try {
-      await api(tool, { project, agent: 'human', ...data })
+      const result = await api(tool, { project, agent: 'human', ...data })
+      state.notice = result?.release
+        ? 'Published ' + result.release.version
+        : result?.releaseDeferred
+          ? 'Merged. Release deferred. ' + result.releaseDeferred
+          : ''
       await load(state)
     } finally {
       busy = false

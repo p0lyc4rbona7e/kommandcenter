@@ -198,13 +198,38 @@ canvas[data-landscape] {
 #project-links a {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 8px 10px;
+  padding: 12px 10px;
+  min-height: 60px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #140f10;
+  color: #fff4e5;
+  text-shadow: 0 1px 3px #000;
+  margin-bottom: 8px;
+}
+#project-links a:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(95deg, #090707e8, #09070755 70%, #090707b0);
+}
+#project-links a:hover,
+#project-links a[aria-current] {
+  color: #fff;
+  outline: 1px solid var(--orange);
+  outline-offset: -1px;
+}
+#project-links a[aria-current]:after {
+  border-left: 3px solid var(--orange);
 }
 #project-links canvas {
   width: 100%;
-  height: 47px;
-  grid-column: 1/-1;
-  border-radius: 4px;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: -2;
 }
 
 .project:only-child canvas[data-landscape] {

@@ -1,3 +1,4 @@
+import { releases, releaseTools } from './releases.js'
 import { gitTools, gitService } from './git.js'
 import { skills, skillTools } from './skills.js'
 import { raster } from './images.js'
@@ -25,6 +26,7 @@ const scope = { project: name }
 const id = { ...scope, id: name }
 const category = z.enum(['memory', 'skill', 'file'])
 const tools = {
+  ...releaseTools({ scope, name }),
   ...gitTools({ scope, name, body }),
   ...skillTools({ scope, name, body, id }),
   ...suiteTools({ scope, name, body, id }),
@@ -150,6 +152,7 @@ export function workspace(root, workers) {
   let wake
   const team = collaboration(db)
   const git = gitService(db)
+  const versions = releases(db)
   const registry = skills(db)
   const testing = suites(db)
   const policy = reviews(db, team.settings)
@@ -176,7 +179,9 @@ export function workspace(root, workers) {
       .all()
   function overview() {
     return list().map((p) => {
-      if (workers) p.release = workers.profile(p.project).version
+      if (workers)
+        p.release =
+          versions.current(p.project) ?? workers.profile(p.project).version
       if (p.progress === 100) {
         const active = board(p.project)
         if (active.progress?.progress !== 100)
@@ -213,7 +218,8 @@ export function workspace(root, workers) {
     }
     if (workers) {
       const profile = workers.profile(project)
-      result.release = profile.version
+      result.release = versions.current(project) ?? profile.version
+      result.hasReleases = Boolean(versions.current(project))
       result.gitEnabled = profile.git
       for (const agent of result.agents)
         agent.wake = workers.status(project, agent.id)
@@ -250,12 +256,36 @@ export function workspace(root, workers) {
       )
     )
       throw Error('Unknown project')
+    if (key === 'release_history') return versions.history(project, data.limit)
+    if (key === 'release_plan')
+      return versions.plan(board(project), workers?.profile(project), data.bump)
+    if (key === 'release_publish')
+      return versions.publish(board(project), workers?.profile(project), data)
     if (key.startsWith('git_')) {
       const local = workers?.profile(project)
       if (!local?.git || !local.cwd)
         throw Error('Enable Git and select the repository in Project settings.')
-      const members = board(project).members
+      const { members, settings } = board(project)
+      if (
+        key === 'git_commit' &&
+        settings.commitMode === 'human' &&
+        data.agent !== 'human'
+      )
+        throw Error('Only the dashboard user may commit.')
+
       const result = git.handle(key, project, data, local.cwd, members)
+      if (
+        key === 'git_merge' &&
+        settings.releaseMode === 'merge' &&
+        result.target === settings.releaseBranch
+      ) {
+        versions.afterMerge(
+          board(project),
+          local,
+          { agent: data.agent, head: result.mergeHead },
+          result,
+        )
+      }
       if (
         key === 'git_open' ||
         (key === 'git_review' && data.decision === 'request')
@@ -356,7 +386,16 @@ export function workspace(root, workers) {
       const config = team.settings(project).effective
       if (!config.tests && key !== 'read_suite')
         throw Error('Tests disabled in settings')
-      return testing.handle(key, project, data, get, put, config)
+      const result = testing.handle(key, project, data, get, put, config)
+      if (
+        key === 'test_results' &&
+        result.status === 'finished' &&
+        result.commit &&
+        config.releaseMode === 'merge' &&
+        workers?.profile(project).git
+      )
+        versions.afterTests(board(project), workers.profile(project), result)
+      return result
     }
     const chatResult = conversations.handle(key, project, data)
     if (chatResult !== undefined) return chatResult

@@ -40,6 +40,27 @@ export async function settingsDialog(
       )
       .join('')}</select></label>`
   }
+  const safe = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+  const releases =
+    '<h3>Commits and versions</h3>' +
+    reviewField('commitMode', 'Agent commits', {
+      verified: 'Verified changes',
+      handoff: 'At handoff',
+      human: 'Dashboard only',
+    }) +
+    reviewField('releaseMode', 'Publish releases', {
+      milestone: 'Manager at milestones',
+      merge: 'After approved merges',
+      human: 'Dashboard only',
+      off: 'Off',
+    }) +
+    reviewField('releaseChecks', 'Release checks', {
+      reported: 'Check reported runs',
+      required: 'Require all suites',
+    }) +
+    `<label>Release branch<input name="releaseBranch" maxlength="100" ${general ? 'required' : ''} placeholder="Default · ${safe(config.defaults.releaseBranch)}" value="${safe((general ? config.defaults : config.overrides).releaseBranch)}"></label>
+  <p>Agents group related work into verified commits. Automatic releases create local tags for fixes and features after an approved merge. Major versions always need your approval in Versions. Require all suites to block untested releases.</p>`
   const review =
     '<h3>Reviews</h3>' +
     reviewField('reviewFrequency', 'When', {
@@ -64,6 +85,7 @@ export async function settingsDialog(
     general ? 'General settings' : 'Project settings',
     profile +
       wake.html +
+      releases +
       review +
       '<h3>Features</h3>' +
       '<p>Disabled features are hidden and stop accepting new work. Existing data stays available to agents. ' +
@@ -77,7 +99,14 @@ export async function settingsDialog(
         await api('runner-configure', { ...scope, values: wake.read(data) })
       const values = {}
       for (const k in labels) if (data[k]) values[k] = data[k] === 'true'
-      for (const k of ['reviewMode', 'reviewFrequency'])
+      for (const k of [
+        'reviewMode',
+        'reviewFrequency',
+        'commitMode',
+        'releaseMode',
+        'releaseChecks',
+        'releaseBranch',
+      ])
         if (data[k]) values[k] = data[k]
       if (general) {
         await api('identity', { name: data.name, avatar: Number(data.avatar) })

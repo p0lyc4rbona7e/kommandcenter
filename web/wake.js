@@ -28,7 +28,8 @@ export function wakeFields(settings, board, general) {
   const local = general
     ? ''
     : `<h3>Project</h3>
-  <label>Version<input name="release" placeholder="v1.0.0" maxlength="40" value="${esc(active.version)}"></label>
+  ${board.hasReleases ? '<p>Published version · ' + esc(board.release) + ' · See Versions for the changelog.</p>' : ''}
+  <label>Initial version<input name="release" ${board.hasReleases ? 'readonly' : ''} placeholder="v1.0.0" maxlength="40" value="${esc(active.version)}"></label>
   <label>Working directory<input name="cwd" placeholder="${esc(settings.root)}" value="${esc(active.cwd)}"></label>
   <p>Use an absolute path to a trusted local repository. Both Git and auto-wake use this folder.</p>
   <label class="setting">Git and pull requests<select name="local-git">${list(toggle, active.git)}</select></label>

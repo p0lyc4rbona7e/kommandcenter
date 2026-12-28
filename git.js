@@ -20,7 +20,7 @@ export function gitTools({ scope, name }) {
       'git',
     ],
     git_commit: [
-      'Commit only the named changed files from the working tree. Use exact relative paths from git_status.',
+      'Check settings.commitMode first. Commit only verified, related files. Use feat:, fix:, or feat!: for breaking changes. Use exact relative paths from git_status.',
       {
         ...actor,
         paths: z.array(z.string().min(1).max(1024)).min(1).max(100),
@@ -68,7 +68,7 @@ const reserved = (path) =>
       ),
     )
 const repositoryError = 'Choose the root of an existing local Git repository.'
-function repository(directory) {
+export function repository(directory) {
   if (!directory || !isAbsolute(directory)) throw Error(repositoryError)
   let cwd
   try {

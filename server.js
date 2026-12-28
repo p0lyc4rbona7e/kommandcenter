@@ -12,7 +12,7 @@ function makeServer(store, selected) {
     instructions +
     (selected ? '\nLaunch project: ' + JSON.stringify(selected) : '')
   const server = new McpServer(
-    { name: 'kommandcenter', version: '0.4.0' },
+    { name: 'kommandcenter', version: '0.5.0' },
     { instructions: guide },
   )
   for (const [key, config] of Object.entries(actions)) {

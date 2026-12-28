@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 export default async function* reporter(events) {
  const { KC_PROJECT:project, KC_SUITE:id, KC_AGENT:agent, KC_PORT:port='4317', KC_TOTAL }=process.env
  if(!project||!id||!agent||!/^\d+$/.test(port))throw Error('Set KC_PROJECT, KC_SUITE, KC_AGENT and optionally KC_PORT before running.')
- const c=new Client({name:'kommandcenter-node-tests',version:'0.4.0'})
+ const c=new Client({name:'kommandcenter-node-tests',version:'0.5.0'})
  await c.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:'+port+'/mcp')))
  const call=async (name,args)=>{
    const r=await c.callTool({name,arguments:{project,id,...args}})
@@ -17,7 +17,7 @@ export default async function* reporter(events) {
    const results=[]
    let runId
    async function report(status){
-     const result=await call('test_results',{revision,agent,runId,status,results,total:KC_TOTAL?Number(KC_TOTAL):undefined})
+     const result=await call('test_results',{commit:process.env.KC_COMMIT,revision,agent,runId,status,results,total:KC_TOTAL?Number(KC_TOTAL):undefined})
      runId=result.runId
    }
    await report('running')
